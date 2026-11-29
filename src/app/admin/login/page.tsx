@@ -1,7 +1,6 @@
-import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Lock, ShieldCheck, Sparkles } from "lucide-react";
+import arMessages from "@/messages/ar.json";
 import { verifyAdminAccess } from "@/lib/security/admin-auth";
 import { AdminLoginForm } from "@/features/admin/admin-login-form";
 
@@ -11,95 +10,96 @@ export default async function AdminLoginPage() {
     redirect("/admin");
   }
 
+  const t = arMessages.adminLogin;
+
   return (
-    <div className="flex min-h-dvh flex-col bg-background">
-      {/* Top Bar from Stitch Login Screen */}
-      <header className="border-b border-border/70 bg-surface/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 lg:px-12">
-          <Link href="/ar" className="inline-flex items-center gap-2.5">
-            <Image
-              src="/images/logo-raqeem.png"
-              alt="رقيم | Raqeem"
-              width={120}
-              height={36}
-              className="h-8 w-auto object-contain"
-            />
-          </Link>
+    <main className="relative flex min-h-dvh w-full flex-col overflow-x-clip bg-[#F2E4FE] lg:flex-row">
+      {/* ================= MOBILE TOP STUDIO STRIP (< lg) ================= */}
+      <div className="relative h-[154px] w-full shrink-0 overflow-hidden sm:h-[192px] lg:hidden">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/admin-studio-art.png"
+          alt={t.studioAlt}
+          className="h-full w-full object-cover object-[50%_26%]"
+        />
+        {/* Organic Painted Bottom Edge Blending into Lavender #F2E4FE */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 390 36"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-8 w-full"
+        >
+          <path
+            d="M0,18 C42,6 88,28 136,15 C184,3 232,26 286,14 C332,4 364,22 390,14 L390,36 L0,36 Z"
+            fill="#F2E4FE"
+          />
+        </svg>
+      </div>
+
+      {/* ================= RIGHT SIDE (54% Desktop) / MAIN COLUMN (Mobile): LOGIN FORM ================= */}
+      <section className="relative z-10 flex w-full flex-1 flex-col justify-center px-5 pt-4 pb-10 sm:px-8 sm:py-10 lg:w-[54%] lg:px-14 lg:py-12 xl:px-20">
+        <div className="mx-auto my-auto flex w-full max-w-[520px] flex-col items-center">
+          {/* Original Raqeem Logo (Light-Background Version) */}
           <Link
             href="/ar"
-            className="text-sm font-bold text-muted-foreground transition-colors hover:text-primary-600"
+            className="mb-5 inline-flex items-center justify-center rounded-xl p-1 transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[#6324C5] focus-visible:outline-none sm:mb-6"
+            aria-label={t.logoAlt}
           >
-            العودة للموقع الرئيسي
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/logo-raqeem.png"
+              alt={t.logoAlt}
+              className="h-11 w-auto object-contain sm:h-12"
+            />
           </Link>
-        </div>
-      </header>
 
-      {/* Main Split Card Container (Stitch Desktop & Mobile Login Design) */}
-      <main className="mx-auto flex w-full max-w-6xl flex-1 items-center justify-center px-4 py-8 sm:px-6 lg:px-12 lg:py-14">
-        <div className="grid w-full grid-cols-1 overflow-hidden rounded-3xl border border-border bg-surface shadow-[0_20px_50px_-12px_rgba(99,36,197,0.12)] lg:grid-cols-12">
-          {/* Side A: Brand & Security Showcase (5 Cols on Desktop) */}
-          <div className="relative flex flex-col justify-between overflow-hidden bg-gradient-to-br from-primary-50 via-surface-muted to-primary-50 p-8 lg:col-span-5 lg:p-10">
-            <div className="relative z-10 flex flex-col gap-3">
-              <div className="inline-flex items-center gap-2 self-start rounded-full bg-surface/90 px-3.5 py-1.5 text-xs font-extrabold text-primary-700 shadow-2xs">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>بوابة إدارة منصة رقيم</span>
-              </div>
-              <h1 className="text-2xl leading-snug font-extrabold text-foreground lg:text-3xl">
-                لوحة تحكم العمليات والإنتاج
-              </h1>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                إدارة طلبات أولياء الأمور، معاينة صور الأطفال الخاصة بأمان،
-                وتحديث الأسعار والعروض ومصاريف الشحن والمحتوى ثنائي اللغة.
-              </p>
-            </div>
-
-            <div className="relative z-10 my-6 flex justify-center">
-              <div className="relative aspect-square w-full max-w-[240px] overflow-hidden rounded-2xl border border-border bg-surface/80 p-2.5 shadow-md">
-                <Image
-                  src="/images/hero-child-coloring-2.png"
-                  alt="لوحة تحكم رقيم"
-                  width={240}
-                  height={240}
-                  className="h-full w-full rounded-xl object-cover"
-                />
-              </div>
-            </div>
-
-            <div className="relative z-10 flex flex-col gap-2.5 text-xs font-semibold text-foreground">
-              <div className="flex items-center gap-2.5 rounded-xl bg-surface/80 p-3 shadow-2xs">
-                <ShieldCheck
-                  className="h-4 w-4 shrink-0 text-success"
-                  aria-hidden="true"
-                />
-                <span>وصول حصري لمسؤول النظام المعتمد في جدول admin_account</span>
-              </div>
-              <div className="flex items-center gap-2.5 rounded-xl bg-surface/80 p-3 shadow-2xs">
-                <Lock
-                  className="h-4 w-4 shrink-0 text-primary-600"
-                  aria-hidden="true"
-                />
-                <span>روابط موقعة مؤقتة (Signed URLs) لحماية صور الأطفال</span>
-              </div>
-            </div>
+          {/* Heading + Little Hand-Drawn Sunflower Accent */}
+          <div className="mb-2 flex w-full items-center justify-center gap-2.5 sm:gap-3.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/admin-login-sunflower.png"
+              alt=""
+              aria-hidden="true"
+              className="h-9 w-auto shrink-0 select-none sm:h-12"
+            />
+            <h1 className="text-center text-[25px] leading-[1.28] font-black text-[#4B127A] sm:text-[34px]">
+              {t.title}
+            </h1>
           </div>
 
-          {/* Side B: Login Form Card (7 Cols on Desktop) */}
-          <div className="flex flex-col justify-center bg-surface p-8 sm:p-10 lg:col-span-7 lg:p-14">
-            <div className="mx-auto w-full max-w-md">
-              <div className="mb-7">
-                <h2 className="text-2xl font-extrabold text-foreground lg:text-3xl">
-                  تسجيل دخول المسؤول
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  أدخل البريد الإلكتروني وكلمة المرور الخاصة بحساب الإدارة.
-                </p>
-              </div>
+          {/* Subtitle */}
+          <p className="mb-7 text-center text-[15px] leading-relaxed font-semibold text-[#5E4B78] sm:mb-8 sm:text-[16.5px]">
+            {t.subtitle}
+          </p>
 
-              <AdminLoginForm />
-            </div>
-          </div>
+          {/* Open, Frameless Login Form */}
+          <AdminLoginForm
+            copy={{
+              emailLabel: t.emailLabel,
+              passwordLabel: t.passwordLabel,
+              showPassword: t.showPassword,
+              hidePassword: t.hidePassword,
+              submitButton: t.submitButton,
+              submittingButton: t.submittingButton,
+              defaultError: t.defaultError,
+              networkError: t.networkError,
+            }}
+          />
         </div>
-      </main>
-    </div>
+      </section>
+
+      {/* ================= LEFT SIDE (46% Desktop, Flush to Left Edge): RAQEEM STUDIO SCENE ================= */}
+      <aside
+        aria-label={t.studioAlt}
+        className="relative hidden shrink-0 lg:flex lg:w-[46%] lg:items-stretch lg:justify-end"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/admin-studio-art.png"
+          alt={t.studioAlt}
+          className="h-full min-h-dvh w-full object-cover object-left select-none"
+        />
+      </aside>
+    </main>
   );
 }

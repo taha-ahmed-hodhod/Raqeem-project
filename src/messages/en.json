@@ -59,32 +59,38 @@
     },
     "whyRaqeem": {
       "badge": "Why Parents Choose Raqeem",
-      "title": "A Gift That Sparks Smiles and Real Creativity",
-      "subtitle": "We designed Raqeem books to inspire children away from screens with a tangible creative adventure starring themselves.",
+      "title": "A Gift That Sparks Smiles and Real Skills",
+      "subtitle": "Screen-free time, and a story starring your child.",
       "cards": {
         "hero": {
           "title": "Your Child Is the Hero",
-          "description": "Every page features your child's name, likeness, and personality in imaginative adventures that build confidence and pride."
+          "description": "Their name and likeness at the heart of the story.",
+          "alt": "A child seeing themselves as the hero on a coloring book page"
         },
         "customArt": {
-          "title": "Custom Hand-Crafted Design",
-          "description": "Our artists illustrate clear, age-appropriate coloring outlines tailored to your child's favorite themes and interests."
+          "title": "Custom Hand-Crafted Art",
+          "description": "Illustrations inspired by their favorite interests.",
+          "alt": "A hand drawing a cute little lion with a purple pencil"
         },
         "pageOptions": {
           "title": "12 or 24 Pages",
-          "description": "Full flexibility to choose the book edition that best fits your child's age and your budget."
+          "description": "Choose the adventure size that fits them best.",
+          "alt": "Two books of different thicknesses with yellow bookmark ribbons"
         },
         "printQuality": {
-          "title": "Premium Print Quality",
-          "description": "Printed on thick 150gsm bleed-resistant white paper with a vibrant laminated cover and sturdy spiral binding."
+          "title": "Premium Print & Paper",
+          "description": "Thick 150gsm paper made for coloring.",
+          "alt": "Scattered coloring pages with crisp line-art drawings"
         },
         "egyptDelivery": {
-          "title": "Egypt-Wide Delivery",
-          "description": "Carefully packaged delivery across all 27 Egyptian governorates right to your doorstep."
+          "title": "Delivery Across Egypt",
+          "description": "Your book arrives right at your doorstep.",
+          "alt": "Purple delivery van with a small gift parcel"
         },
         "familyOffers": {
-          "title": "Special Family Offers",
-          "description": "Automatic 10% off when ordering 2 books for siblings, and 20% off when ordering 3 or more books."
+          "title": "Family Discounts",
+          "description": "Special bundle savings when ordering multiple books.",
+          "alt": "Two stacked books tied with a yellow gift ribbon"
         }
       }
     },
@@ -257,5 +263,19 @@
     "terms": "Terms & Conditions",
     "contactPending": "Delivery across all 27 Egyptian governorates",
     "rights": "Raqeem © {year}"
+  },
+  "adminLogin": {
+    "title": "Admin Sign In",
+    "subtitle": "Sign in with the admin account to manage orders and books.",
+    "emailLabel": "Email Address",
+    "passwordLabel": "Password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "submitButton": "Sign In to Dashboard",
+    "submittingButton": "Signing in…",
+    "defaultError": "Could not sign in. Check your email and password.",
+    "networkError": "Connection failed. Please try again.",
+    "logoAlt": "Raqeem",
+    "studioAlt": "Raqeem coloring studio"
   }
 }

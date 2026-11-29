@@ -1,14 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import {
-  BadgeCheck,
-  Brush,
-  FileText,
-  Gift,
-  Layers,
-  Pencil,
-  Smile,
-  Truck,
-} from "lucide-react";
+import { Pencil } from "lucide-react";
 import type { Locale } from "@/lib/i18n/routing";
 import { getPublicCatalogAndCmsData } from "@/features/content/cms-data";
 import {
@@ -16,6 +7,7 @@ import {
   selectHomePortfolioItems,
 } from "@/features/portfolio/portfolio-data";
 import { HeroInteractiveSection } from "@/components/shared/hero-interactive-section";
+import { WhyRaqeemBookSection } from "@/components/shared/why-raqeem-book-section";
 import { PortfolioBookshelfSection } from "@/components/shared/portfolio-bookshelf-section";
 import { PackagesGrid } from "@/components/shared/packages-grid";
 import { ReviewsCarouselSection } from "@/components/shared/reviews-carousel-section";
@@ -49,56 +41,42 @@ export default async function HomePage({
     ? cmsData.heroOverrides.subtitleAr
     : cmsData.heroOverrides.subtitleEn;
 
-  const whyCards = [
-    {
-      key: "hero",
-      Icon: Smile,
-      iconBg: "bg-[#FFF9DE] text-[#B76B00]",
-      titleAr: "طفلك هو البطل",
-      descAr:
-        "كل صفحة تحمل اسم طفلك وتفاصيل شكله وشخصيته في سيناريوهات شيقة تشعره بالفخر والاعتزاز بنفسه.",
+  const whyRaqeemCopy = {
+    title: t("whyRaqeem.title"),
+    subtitle: t("whyRaqeem.subtitle"),
+    cards: {
+      hero: {
+        title: t("whyRaqeem.cards.hero.title"),
+        description: t("whyRaqeem.cards.hero.description"),
+        alt: t("whyRaqeem.cards.hero.alt"),
+      },
+      customArt: {
+        title: t("whyRaqeem.cards.customArt.title"),
+        description: t("whyRaqeem.cards.customArt.description"),
+        alt: t("whyRaqeem.cards.customArt.alt"),
+      },
+      pageOptions: {
+        title: t("whyRaqeem.cards.pageOptions.title"),
+        description: t("whyRaqeem.cards.pageOptions.description"),
+        alt: t("whyRaqeem.cards.pageOptions.alt"),
+      },
+      printQuality: {
+        title: t("whyRaqeem.cards.printQuality.title"),
+        description: t("whyRaqeem.cards.printQuality.description"),
+        alt: t("whyRaqeem.cards.printQuality.alt"),
+      },
+      egyptDelivery: {
+        title: t("whyRaqeem.cards.egyptDelivery.title"),
+        description: t("whyRaqeem.cards.egyptDelivery.description"),
+        alt: t("whyRaqeem.cards.egyptDelivery.alt"),
+      },
+      familyOffers: {
+        title: t("whyRaqeem.cards.familyOffers.title"),
+        fallbackDescription: t("whyRaqeem.cards.familyOffers.description"),
+        alt: t("whyRaqeem.cards.familyOffers.alt"),
+      },
     },
-    {
-      key: "customArt",
-      Icon: Brush,
-      iconBg: "bg-[#FFF0F6] text-[#b02360]",
-      titleAr: "تصميم يدوي مخصص",
-      descAr:
-        "فنانون ومصممون محترفون يرسمون خطوط تلوين واضحة ومناسبة لعمر طفلك واهتماماته (فضاء، حيوانات، طيران، أميرات).",
-    },
-    {
-      key: "pageOptions",
-      Icon: Layers,
-      iconBg: "bg-[#F3EAFF] text-[#6324c5]",
-      titleAr: "12 أو 24 صفحة",
-      descAr:
-        "مرونة تامة في اختيار حجم الكتاب وقصته المناسبة للميزانية وسن طفلك دون أي التزامات معقدة.",
-    },
-    {
-      key: "printQuality",
-      Icon: FileText,
-      iconBg: "bg-[#F2EEFA] text-[#4a00a2]",
-      titleAr: "طباعة وورق ممتاز",
-      descAr:
-        "نطبع على ورق سميك فاخر 150 جرام مضاد لتسرب ألوان الفلوماستر والخشب، مع غلاف كوشيه مقوى وسلك أمان معدني.",
-    },
-    {
-      key: "egyptDelivery",
-      Icon: Truck,
-      iconBg: "bg-[#FFF9DE] text-[#B76B00]",
-      titleAr: "توصيل سريع لكل مصر",
-      descAr:
-        "شحن مؤمن بعناية وتغليف هدية مميز يصلك في القاهرة، الإسكندرية، والدلتا، والصعيد بكل سلاسة وأمان.",
-    },
-    {
-      key: "familyOffers",
-      Icon: Gift,
-      iconBg: "bg-[#FFF0F6] text-[#b02360]",
-      titleAr: "خصومات وباقات عائلية",
-      descAr:
-        "خصم فوري 10% عند طلب كتابين للأخوة، و20% عند طلب 3 كتب أو أكثر لتوفير هدايا استثنائية لأبناء العائلة.",
-    },
-  ] as const;
+  };
 
   return (
     <div className="flex w-full flex-col">
@@ -113,55 +91,12 @@ export default async function HomePage({
         heroImageUrl={cmsData.heroOverrides.imageUrl}
       />
 
-      {/* 2. Why Raqeem? (لماذا كتاب رقيم؟) */}
-      <section className="w-full bg-white py-16 shadow-sm">
-        <div className="mx-auto flex max-w-7xl flex-col gap-12 px-6 lg:px-10">
-          <div className="mx-auto flex max-w-2xl flex-col items-center gap-1.5 text-center">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#F3EAFF] px-3 py-1 text-[14px] font-bold text-[#6324c5]">
-                <BadgeCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t("whyRaqeem.badge")}</span>
-              </div>
-              <h2 className="text-[26px] leading-[1.4] font-extrabold text-[#241747] lg:text-[34px] lg:leading-[1.35]">
-                {t("whyRaqeem.title")}
-              </h2>
-              <p className="text-[16px] leading-[1.8] text-[#625B75]">
-                {isAr
-                  ? "صممنا تجربة كتب رقيم لتشجيع الأطفال على الابتعاد عن شاشات الموبايل والاستمتاع بتجربة إبداعية بطلها هو طفلك نفسه."
-                  : t("whyRaqeem.subtitle")}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {whyCards.map((card) => {
-              const CardIcon = card.Icon;
-              return (
-                <div
-                  key={card.key}
-                  className="group flex flex-col gap-3 rounded-2xl bg-[#F8F5FF] p-6 shadow-sm transition-all hover:bg-[#ede4ff]/40"
-                >
-                  <div
-                    className={`flex h-14 w-14 items-center justify-center rounded-2xl transition-transform group-hover:scale-110 ${card.iconBg}`}
-                  >
-                    <CardIcon className="h-7 w-7" aria-hidden="true" />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <h3 className="text-[21px] leading-[1.4] font-bold text-[#241747] lg:text-[24px]">
-                      {isAr
-                        ? card.titleAr
-                        : t(`whyRaqeem.cards.${card.key}.title`)}
-                    </h3>
-                    <p className="text-[16px] leading-relaxed text-[#625B75]">
-                      {isAr
-                        ? card.descAr
-                        : t(`whyRaqeem.cards.${card.key}.description`)}
-                    </p>
-                  </div>
-                </div>
-            );
-            })}
-          </div>
-        </div>
-      </section>
+      {/* 2. Why Raqeem? Open Coloring Book Spread (live Admin promotions synced) */}
+      <WhyRaqeemBookSection
+        locale={typedLocale}
+        promotions={cmsData.promotions}
+        copy={whyRaqeemCopy}
+      />
 
       {/* 3. Transformation Portfolio / Wooden Bookshelf ("أبطال من عالم رقيم") */}
       <section id="portfolio-section" className="w-full bg-[#F8F5FF] py-16">
