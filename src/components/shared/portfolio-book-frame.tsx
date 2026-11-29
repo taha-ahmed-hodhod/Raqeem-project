@@ -3,16 +3,17 @@ import { cn } from "@/lib/utils";
 interface BookCoverFrameProps {
   imageUrl: string;
   alt: string;
-  /** Kept optional for backwards compatibility; binding tone now inherits naturally from the cover artwork. */
+  /** Optional index (kept for API compatibility). */
   accentIndex?: number;
   className?: string;
 }
 
 /**
- * Shared printed hardcover coloring-book frame used across Homepage (desktop & mobile) and /works.
- * - Preserves the exact uploaded 4:3 (1200x900) cover artwork & colors with zero thick colored side strip.
- * - Renders a delicate cover-toned binding hinge crease, crisp ivory top paper-page layers,
- *   small printed corner radii, and a grounded base contact shadow on the wooden shelf.
+ * Reusable vertical A4 (210:297) printed children's coloring book frame.
+ * - Strict `aspect-ratio: 210 / 297` is applied ONLY to the front cover face itself.
+ * - Cloth spine, ivory paper-page layers (side & bottom), and shelf contact shadow
+ *   live outside the cover image container so 100% of the uploaded A4 artwork
+ *   renders cleanly with `object-contain` (zero cropping of titles or corner art).
  */
 export function BookCoverFrame({
   imageUrl,
@@ -22,81 +23,77 @@ export function BookCoverFrame({
   return (
     <div
       className={cn(
-        "group/book relative mx-auto w-full select-none",
+        "group/book relative mx-auto inline-flex w-full max-w-[205px] flex-col items-center select-none sm:max-w-[220px]",
         className,
       )}
     >
-      {/* Subtle top ivory paper-pages block tucked behind the front cover */}
-      <div
-        aria-hidden="true"
-        className="relative mx-[3px] h-[6px] rounded-t-[4px] border-x border-t border-[#D8CBB8]/85 bg-gradient-to-b from-[#EDE4D5] via-[#FAF6EE] to-[#EFE7DA] shadow-[inset_0_-1px_1px_rgba(74,48,18,0.08)]"
-      >
-        <div className="absolute inset-x-[4px] top-[2px] h-[1px] bg-[#E3D8C5]/80" />
-        <div className="absolute inset-x-[4px] top-[4px] h-[1px] bg-[#E3D8C5]/60" />
+      {/* Slight natural standing angle on the shelf (straightens gently on hover) */}
+      <div className="relative flex w-full -rotate-[1.2deg] items-stretch transition-transform duration-300 group-hover/book:rotate-0 group-hover/book:-translate-y-1 motion-reduce:rotate-0 motion-reduce:transition-none">
+        {/* Separate Cloth Spine (outside the 210:297 cover image area) */}
+        <div
+          aria-hidden="true"
+          className="relative z-10 w-[10px] shrink-0 rounded-s-[6px] border-y border-s border-[#7B4DB8] bg-gradient-to-r from-[#8E62CC] via-[#A47AE0] to-[#7C4FB8] shadow-[inset_-2px_0_4px_rgba(42,16,80,0.28)] sm:w-[12px]"
+        >
+          {/* Subtle vertical cloth weave highlight */}
+          <div className="absolute inset-y-1 left-[2px] w-[2px] rounded-full bg-white/25" />
+        </div>
+
+        {/* Cover Face + Outer Ivory Page Block */}
+        <div className="relative flex flex-1 flex-col">
+          <div className="relative flex items-stretch">
+            {/* Exact A4 Vertical Front Cover Face (210:297) — zero cropping via object-contain */}
+            <div
+              className="relative z-10 w-full overflow-hidden rounded-e-[5px] border border-[#E5D7C6] bg-[#FAF6EE] shadow-[0_8px_18px_-6px_rgba(36,23,71,0.26)]"
+              style={{ aspectRatio: "210 / 297" }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={imageUrl}
+                alt={alt}
+                loading="lazy"
+                className="h-full w-full object-contain"
+              />
+              {/* Subtle hinge crease along spine edge (zero cropping) */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 w-[6px] bg-gradient-to-r from-black/14 to-transparent"
+              />
+            </div>
+
+            {/* Separate Side Ivory Paper Layers (outside cover face) */}
+            <div
+              aria-hidden="true"
+              className="my-[3px] w-[5px] shrink-0 rounded-e-[4px] border-y border-e border-[#D9C8AE] bg-gradient-to-r from-[#EFE5D4] via-[#FAF5EA] to-[#E5D7BF]"
+            />
+          </div>
+
+          {/* Separate Bottom Ivory Paper Layers (outside cover face) */}
+          <div
+            aria-hidden="true"
+            className="me-[2px] -mt-[1px] h-[5px] rounded-b-[4px] border-x border-b border-[#D9C8AE] bg-gradient-to-b from-[#FAF5EA] via-[#EFE5D4] to-[#E3D4BA]"
+          />
+        </div>
       </div>
 
-      {/* Printed 4:3 hardcover front face */}
-      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-[3px] rounded-b-[5px] bg-[#F3EAFF] shadow-[0_12px_22px_-8px_rgba(36,23,71,0.28),0_3px_6px_-2px_rgba(36,23,71,0.18)]">
-        {/* Full uploaded cover artwork — true colors, 4:3 ratio */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={imageUrl}
-          alt={alt}
-          loading="lazy"
-          className="h-full w-full object-cover"
-        />
-
-        {/* Delicate cover-toned binding hinge on the left edge (inherits cover color naturally) */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 w-[12px]"
-          style={{
-            background:
-              "linear-gradient(90deg, rgba(25,14,48,0.22) 0%, rgba(255,255,255,0.22) 24%, rgba(25,14,48,0.16) 56%, rgba(255,255,255,0.14) 74%, rgba(25,14,48,0) 100%)",
-          }}
-        />
-
-        {/* Subtle matte paper lighting across the printed cover */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              "linear-gradient(135deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0) 42%, rgba(20,10,40,0.06) 100%)",
-          }}
-        />
-
-        {/* Ultra-crisp printed cardstock rim */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-t-[3px] rounded-b-[5px] ring-1 ring-inset ring-black/10"
-        />
-      </div>
-
-      {/* Tight grounded contact shadow resting directly on the wooden shelf */}
+      {/* Subtle Grounded Contact Shadow Resting Directly on the Honey-Wood Shelf */}
       <div
         aria-hidden="true"
-        className="mx-auto -mt-[2px] h-[5px] w-[96%] rounded-full bg-[#3B2009]/34 blur-[2.5px]"
+        className="mx-auto -mt-[2px] h-[6px] w-[92%] rounded-full bg-[#4B290A]/32 blur-[3px]"
       />
     </div>
   );
 }
 
 /**
- * Reusable warm honey-wood bookshelf plank with left & right rounded wooden brackets.
+ * Reusable warm honey-wood bookshelf plank (used inside each library arch & on /works).
  */
 export function WoodenShelfPlank({ className }: { className?: string }) {
   return (
     <div aria-hidden="true" className={cn("relative w-full", className)}>
-      {/* Top surface of the wooden shelf */}
-      <div className="mx-1 h-[9px] rounded-t-[7px] bg-gradient-to-b from-[#FCE3BA] to-[#F0BE7C] shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]" />
-      {/* Front bevel edge */}
-      <div className="relative z-10 h-[13px] w-full rounded-[6px] bg-gradient-to-b from-[#E5A459] via-[#D68D40] to-[#BF762C] shadow-[0_10px_20px_-4px_rgba(92,48,14,0.3)]" />
-      {/* Left & right wooden brackets */}
-      <div className="mx-auto flex w-[84%] items-start justify-between sm:w-[88%]">
-        <div className="h-[14px] w-[20px] rounded-b-[7px] bg-gradient-to-b from-[#B97027] to-[#965618] shadow-[0_4px_9px_rgba(78,39,10,0.26)]" />
-        <div className="h-[14px] w-[20px] rounded-b-[7px] bg-gradient-to-b from-[#B97027] to-[#965618] shadow-[0_4px_9px_rgba(78,39,10,0.26)]" />
-      </div>
+      {/* Top horizontal honey-wood surface */}
+      <div className="mx-0.5 h-[7px] rounded-t-[4px] bg-gradient-to-b from-[#FCE3B8] to-[#F1BE7B] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]" />
+      {/* Thin front bevel edge with soft shadow cast on plaque below */}
+      <div className="relative z-10 h-[11px] w-full rounded-b-[5px] bg-gradient-to-b from-[#E5A356] via-[#D58C3E] to-[#BE752B] shadow-[0_8px_14px_-4px_rgba(92,48,14,0.34)]" />
     </div>
   );
 }

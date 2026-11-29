@@ -133,6 +133,7 @@ export interface PortfolioEntryRow {
   story_hero_en?: string | null;
   show_on_home?: boolean;
   home_sort_order?: number;
+  gallery_images?: string[] | null;
 }
 
 export interface CustomerReviewRow {

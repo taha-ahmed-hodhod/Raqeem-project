@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import type { Metadata, Viewport } from "next";
-import { Cairo, Nunito } from "next/font/google";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import {
@@ -15,20 +14,6 @@ import { SiteFooter } from "@/components/shared/site-footer";
 import { ToastProvider } from "@/components/shared/toast-provider";
 import { PublicLiveSync } from "@/components/shared/public-live-sync";
 import { getAnnouncementBarContent } from "@/features/content/cms-data";
-
-const cairo = Cairo({
-  subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-cairo",
-  display: "swap",
-});
-
-const nunito = Nunito({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-nunito",
-  display: "swap",
-});
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -99,7 +84,6 @@ export default async function LocaleLayout({
       dir={dir}
       data-scroll-behavior="smooth"
       suppressHydrationWarning
-      className={`${cairo.variable} ${nunito.variable}`}
     >
       <body
         suppressHydrationWarning

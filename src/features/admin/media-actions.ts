@@ -133,6 +133,27 @@ export async function savePortfolioStoryAction(formData: FormData): Promise<{
     String(formData.get("storyHeroEn") ?? "").trim() || storyHeroAr;
   const imageUrl = String(formData.get("imageUrl") ?? "").trim();
   const published = formData.get("published") === "true";
+  const rawGalleryJson = String(formData.get("galleryImages") ?? "[]").trim();
+  let galleryImages: string[] = [];
+  try {
+    const parsedGallery = JSON.parse(rawGalleryJson);
+    if (Array.isArray(parsedGallery)) {
+      galleryImages = Array.from(
+        new Set(
+          parsedGallery
+            .filter(
+              (u): u is string =>
+                typeof u === "string" &&
+                u.trim().startsWith("https://") &&
+                u.trim() !== imageUrl,
+            )
+            .map((u) => u.trim()),
+        ),
+      ).slice(0, 12);
+    }
+  } catch {
+    galleryImages = [];
+  }
 
   if (!titleAr || titleAr.length < 2) {
     return { ok: false, error: "يرجى إدخال اسم القصة أو العمل." };
@@ -161,6 +182,7 @@ export async function savePortfolioStoryAction(formData: FormData): Promise<{
     story_hero_ar: storyHeroAr || null,
     story_hero_en: storyHeroEn || null,
     image_url: imageUrl,
+    gallery_images: galleryImages,
     kind: "sample" as const,
     guardian_consent_verified: true,
     published,
@@ -367,6 +389,54 @@ export async function deletePortfolioItemAction(
   const { error } = await supabase.from("portfolio").delete().eq("id", id);
 
   if (error) return { ok: false, error: "تعذر حذف القصة." };
+
+  revalidatePath("/ar");
+  revalidatePath("/en");
+  revalidatePath("/ar/works");
+  revalidatePath("/en/works");
+  revalidatePath("/ar/portfolio");
+  revalidatePath("/en/portfolio");
+  revalidatePath("/admin/portfolio");
+  return { ok: true };
+}
+
+export async function updatePortfolioGalleryAction(
+  formData: FormData,
+): Promise<{ ok: boolean; error?: string }> {
+  await requireAdminAccess();
+
+  const id = String(formData.get("id") ?? "").trim();
+  const rawGalleryJson = String(formData.get("galleryImages") ?? "[]").trim();
+  if (!id) return { ok: false, error: "معرف العمل غير صالح." };
+
+  let galleryImages: string[] = [];
+  try {
+    const parsed = JSON.parse(rawGalleryJson);
+    if (Array.isArray(parsed)) {
+      galleryImages = Array.from(
+        new Set(
+          parsed
+            .filter(
+              (u): u is string =>
+                typeof u === "string" && u.trim().startsWith("https://"),
+            )
+            .map((u) => u.trim()),
+        ),
+      ).slice(0, 12);
+    }
+  } catch {
+    return { ok: false, error: "تنسيق قائمة الصور غير صالح." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("portfolio")
+    .update({ gallery_images: galleryImages })
+    .eq("id", id);
+
+  if (error) {
+    return { ok: false, error: "تعذر حفظ الصور الإضافية للكتاب." };
+  }
 
   revalidatePath("/ar");
   revalidatePath("/en");

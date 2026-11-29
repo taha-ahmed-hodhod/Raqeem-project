@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import {
   selectHomePortfolioItems,
   type PortfolioShowcaseItem,
@@ -59,6 +59,7 @@ function makeWork(
     pageCount: 24,
     showOnHome: false,
     homeSortOrder: 0,
+    galleryImages: [],
     ...overrides,
   };
 }
@@ -119,9 +120,11 @@ describe("Portfolio Bookshelf & Full Works Acceptance Tests", () => {
       "true",
     );
 
-    // Click "اقرأ القصة" (mobile active CTA is the last one rendered) -> opens work-2 modal
-    const readBtns = screen.getAllByRole("button", { name: "اقرأ القصة" });
-    fireEvent.click(readBtns[readBtns.length - 1]!);
+    // Click Work #2 cover button -> opens work-2 modal
+    const work2Btns = screen.getAllByRole("button", {
+      name: "افتح قصة قصة البطل رقم 2",
+    });
+    fireEvent.click(work2Btns[0]!);
     expect(screen.getByRole("dialog")).toHaveTextContent("اهتمامات العمل 2");
 
     unmount();
@@ -146,5 +149,67 @@ describe("Portfolio Bookshelf & Full Works Acceptance Tests", () => {
     expect(
       screen.queryByRole("button", { name: "الكتاب السابق" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("opens a cover-only book without gallery thumbnails/arrows, and opens a multi-image book starting at its exact external cover followed by ordered extras", async () => {
+    const coverOnly = makeWork(1, {
+      originalPhotoUrl: "https://example.com/cover-only.png",
+      galleryImages: [],
+      storyIdeaAr: "", // empty section should not render
+    });
+    const multiImage = makeWork(2, {
+      originalPhotoUrl: "https://example.com/updated-cover-2.png",
+      galleryImages: [
+        "https://example.com/extra-1.png",
+        "https://example.com/extra-2.png",
+        "https://example.com/extra-3.png",
+      ],
+    });
+
+    render(<PortfolioWorksGrid items={[coverOnly, multiImage]} />);
+
+    // 1. Open cover-only book
+    fireEvent.click(screen.getAllByRole("button", { name: "اقرأ القصة" })[0]!);
+    const dialog1 = screen.getByRole("dialog");
+    expect(dialog1.parentElement).toBe(document.body);
+    expect(dialog1.querySelector("img")?.getAttribute("src")).toBe(
+      "https://example.com/cover-only.png",
+    );
+    // Cover-only hides gallery arrows & thumbnail strip
+    expect(
+      screen.queryByRole("tablist", { name: "صور الكتاب" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "الصورة التالية" }),
+    ).not.toBeInTheDocument();
+    // Empty story section ("إزاي حوّلنا اهتماماته لفكرة؟") is omitted
+    expect(
+      screen.queryByText("إزاي حوّلنا اهتماماته لفكرة؟"),
+    ).not.toBeInTheDocument();
+
+    // Close cover-only modal (waits for reverse 3D cover-close animation to complete)
+    fireEvent.click(screen.getByRole("button", { name: "إغلاق النافذة" }));
+    await waitFor(
+      () => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      { timeout: 1500 },
+    );
+
+    // 2. Open multi-image book (cover + 3 extras = 4 thumbnails)
+    const readBtns = screen.getAllByRole("button", { name: "اقرأ القصة" });
+    fireEvent.click(readBtns[1]!);
+    const dialog2 = screen.getByRole("dialog");
+    // First image is ALWAYS the exact external cover
+    expect(dialog2.querySelector("img")?.getAttribute("src")).toBe(
+      "https://example.com/updated-cover-2.png",
+    );
+    const thumbs = screen.getAllByRole("tab");
+    expect(thumbs).toHaveLength(4);
+    expect(thumbs[0]).toHaveAttribute("aria-selected", "true");
+
+    // Click thumbnail #3 (extra-2)
+    fireEvent.click(thumbs[2]!);
+    expect(dialog2.querySelector("img")?.getAttribute("src")).toBe(
+      "https://example.com/extra-2.png",
+    );
   });
 });

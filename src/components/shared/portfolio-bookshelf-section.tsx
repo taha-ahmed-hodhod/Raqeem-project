@@ -2,7 +2,13 @@
 
 import { useCallback, useRef, useState } from "react";
 import { useLocale } from "next-intl";
-import { ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import { Link } from "@/lib/i18n/navigation";
 import type { Locale } from "@/lib/i18n/routing";
 import type { PortfolioShowcaseItem } from "@/features/portfolio/portfolio-data";
@@ -14,6 +20,127 @@ interface PortfolioBookshelfSectionProps {
   items: PortfolioShowcaseItem[];
 }
 
+/**
+ * Pastel alcove backgrounds from Right -> Left in RTL:
+ * 0: Mint Green, 1: Soft Blush Pink, 2: Warm Butter Yellow
+ */
+const ARCH_ALCOVE_THEMES = [
+  "bg-gradient-to-b from-[#BDDDB9] via-[#D4EDD0] to-[#E6F4E2]",
+  "bg-gradient-to-b from-[#F5B9CC] via-[#FBD0DF] to-[#FDE4ED]",
+  "bg-gradient-to-b from-[#F8D882] via-[#FCE6A9] to-[#FEF3CF]",
+] as const;
+
+export function LibraryArchUnit({
+  item,
+  alcoveIndex,
+  isAr,
+  onOpen,
+  isCenterArch = false,
+}: {
+  item: PortfolioShowcaseItem;
+  alcoveIndex: number;
+  isAr: boolean;
+  onOpen: (item: PortfolioShowcaseItem, el: HTMLElement | null) => void;
+  isCenterArch?: boolean;
+}) {
+  const title = isAr ? item.titleAr : item.titleEn;
+  const summary = isAr ? item.shortSummaryAr : item.shortSummaryEn;
+  const alcoveBg =
+    ARCH_ALCOVE_THEMES[alcoveIndex % ARCH_ALCOVE_THEMES.length] ??
+    ARCH_ALCOVE_THEMES[0];
+
+  return (
+    <div className="relative flex h-full flex-col">
+      {/* Carved Lavender Double-Trimmed Arch Niche */}
+      <div className="relative flex flex-col items-center rounded-t-[130px] border-[3px] border-[#B68CE8] bg-gradient-to-b from-[#D7C0F5] to-[#C9ACED] p-[5px] shadow-[inset_0_2px_8px_rgba(88,42,148,0.18)]">
+        {/* Small Golden Crest on Top of Center Arch */}
+        {isCenterArch && (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 48 24"
+            className="pointer-events-none absolute -top-3 left-1/2 z-20 h-6 w-12 -translate-x-1/2 drop-shadow-xs"
+          >
+            <path
+              d="M24 2 C27 9 27 16 24 21 C21 16 21 9 24 2 Z"
+              fill="#F7C948"
+              stroke="#C98D12"
+              strokeWidth="1"
+            />
+            <path
+              d="M24 20 C17 16 11 11 7 12 C10 18 17 21 24 20 Z"
+              fill="#FFE07D"
+              stroke="#C98D12"
+              strokeWidth="1"
+            />
+            <path
+              d="M24 20 C31 16 37 11 41 12 C38 18 31 21 24 20 Z"
+              fill="#FFE07D"
+              stroke="#C98D12"
+              strokeWidth="1"
+            />
+          </svg>
+        )}
+
+        {/* Inner Pastel Arch Alcove holding the vertical A4 Book */}
+        <div
+          className={cn(
+            "relative flex w-full flex-col items-center justify-end rounded-t-[122px] border border-[#AA82DF]/60 px-4 pt-9 pb-2 shadow-[inset_0_10px_22px_rgba(74,40,122,0.14)] sm:px-6 sm:pt-11",
+            alcoveBg,
+          )}
+        >
+          <button
+            type="button"
+            onClick={(e) => onOpen(item, e.currentTarget)}
+            aria-label={isAr ? `افتح قصة ${title}` : `Open story ${title}`}
+            className="w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6324C5] focus-visible:ring-offset-2"
+          >
+            <BookCoverFrame imageUrl={item.originalPhotoUrl} alt={title} />
+          </button>
+        </div>
+      </div>
+
+      {/* Honey-Wood Shelf Aligned Across All Arches */}
+      <WoodenShelfPlank className="-mt-[3px] z-10" />
+
+      {/* Creamy Story Plaque Underneath the Shelf */}
+      <div className="relative -mt-[2px] flex flex-1 flex-col items-center justify-between gap-2.5 rounded-b-2xl border-x border-b border-[#E5D6BF] bg-gradient-to-b from-[#FFFDF7] to-[#FAF2E3] px-4 pt-4 pb-4 text-center shadow-[0_6px_14px_-6px_rgba(74,40,122,0.18)]">
+        <div className="flex flex-col items-center gap-1.5">
+          <h3 className="text-[19px] leading-[1.35] font-black text-[#43158C] lg:text-[21px]">
+            {title}
+          </h3>
+          {summary && (
+            <div className="flex items-center justify-center gap-2">
+              <span
+                aria-hidden="true"
+                className="hidden h-px w-5 bg-[#C5A8EA] sm:inline-block"
+              />
+              <p className="line-clamp-2 max-w-[210px] text-[13px] leading-[1.6] font-bold text-[#625B75]">
+                {summary}
+              </p>
+              <span
+                aria-hidden="true"
+                className="hidden h-px w-5 bg-[#C5A8EA] sm:inline-block"
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Bottom-Aligned "اقرأ القصة" Link + Open Book Icon */}
+        <button
+          type="button"
+          onClick={(e) => onOpen(item, e.currentTarget)}
+          className="mt-auto inline-flex min-h-[38px] cursor-pointer items-center gap-2 text-[15px] font-extrabold text-[#5A1CA8] transition-colors hover:text-[#3B126E]"
+        >
+          <span className="border-b-2 border-[#6324C5]/70 pb-0.5">
+            {isAr ? "اقرأ القصة" : "Read Story"}
+          </span>
+          <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function PortfolioBookshelfSection({
   items,
 }: PortfolioBookshelfSectionProps) {
@@ -21,7 +148,6 @@ export function PortfolioBookshelfSection({
   const isAr = locale === "ar";
 
   const [activeIndex, setActiveIndex] = useState(0);
-  const [previousIndex, setPreviousIndex] = useState<number | null>(null);
   const [dragOffsetPx, setDragOffsetPx] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [selectedItem, setSelectedItem] =
@@ -36,11 +162,9 @@ export function PortfolioBookshelfSection({
     (nextIdx: number) => {
       if (count <= 1) return;
       const normalized = ((nextIdx % count) + count) % count;
-      if (normalized === safeIndex) return;
-      setPreviousIndex(safeIndex);
       setActiveIndex(normalized);
     },
-    [count, safeIndex],
+    [count],
   );
 
   const goNext = useCallback(() => {
@@ -71,8 +195,7 @@ export function PortfolioBookshelfSection({
     const currentX = e.touches[0]?.clientX;
     if (typeof currentX !== "number") return;
     const rawDelta = currentX - touchStartXRef.current;
-    // Soft rubber-band drag feedback
-    const damped = Math.max(-56, Math.min(56, rawDelta * 0.35));
+    const damped = Math.max(-72, Math.min(72, rawDelta * 0.45));
     setDragOffsetPx(damped);
   }
 
@@ -86,13 +209,11 @@ export function PortfolioBookshelfSection({
 
     if (startX !== null && endX !== null) {
       const deltaX = endX - startX;
-      if (Math.abs(deltaX) > 38) {
+      if (Math.abs(deltaX) > 40) {
         if (isAr) {
-          // RTL: swiping right brings the left/next book into center; swiping left brings right/prev book
           if (deltaX > 0) goNext();
           else goPrev();
         } else {
-          // LTR: swiping left advances to next; swiping right goes to prev
           if (deltaX < 0) goNext();
           else goPrev();
         }
@@ -104,126 +225,189 @@ export function PortfolioBookshelfSection({
     return null;
   }
 
-  const activeMobileItem = items[safeIndex] ?? items[0];
-
-  // Desktop: max 3 books centered neatly on a single wooden shelf row
-  const desktopWrapperClass =
-    count === 1
-      ? "max-w-md"
-      : count === 2
-        ? "max-w-4xl"
-        : "max-w-6xl";
-
   const desktopGridClass =
     count === 1
-      ? "grid-cols-1"
+      ? "md:grid-cols-1 max-w-sm"
       : count === 2
-        ? "grid-cols-2"
-        : "grid-cols-3";
-
-  /**
-   * Computes relative slot for each persistently-mounted mobile book:
-   *  0  -> Active center upright (scale 1.0, rotateY 0deg, zIndex 30)
-   * -1  -> Previous side book (scale 0.85, tilted inward toward center)
-   * +1  -> Next side book (scale 0.85, tilted inward toward center)
-   */
-  function getMobileSlot(idx: number): -1 | 0 | 1 | 2 {
-    if (idx === safeIndex) return 0;
-    if (count === 2) return 1;
-    const prevIdx = (safeIndex - 1 + count) % count;
-    const nextIdx = (safeIndex + 1) % count;
-    if (idx === prevIdx) return -1;
-    if (idx === nextIdx) return 1;
-    return 2;
-  }
+        ? "md:grid-cols-2 max-w-3xl"
+        : "md:grid-cols-3 max-w-6xl";
 
   return (
-    <div className="flex w-full flex-col items-center">
-      {/* Section Heading: "أبطال من عالم رقيم" */}
-      <div className="mb-10 flex flex-col items-center text-center sm:mb-12">
-        <div className="flex items-center justify-center gap-2.5">
-          <Sparkles
-            className="h-5 w-5 shrink-0 text-[#FFC928]"
+    <div className="relative flex w-full flex-col items-center overflow-hidden">
+      {/* Decorative Paper Clouds & Paper Airplane with Dotted Trail (purely decorative, clipped cleanly) */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 180 68"
+        className="pointer-events-none absolute top-0 start-0 hidden h-14 w-auto opacity-85 sm:block"
+      >
+        <path
+          d="M 16,52 C 6,52 2,42 10,36 C 8,24 22,16 34,24 C 44,12 66,14 72,28 C 84,26 92,38 84,48 C 80,52 72,52 64,52 Z"
+          fill="#FAF6FF"
+          stroke="#E4D4F7"
+          strokeWidth="1.5"
+        />
+        <path
+          d="M 88,42 C 110,56 128,24 148,38 C 160,46 170,38 176,30"
+          fill="none"
+          stroke="#A47AE0"
+          strokeWidth="2"
+          strokeDasharray="5 5"
+          strokeLinecap="round"
+        />
+      </svg>
+
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 160 70"
+        className="pointer-events-none absolute top-0 end-0 hidden h-14 w-auto opacity-90 sm:block"
+      >
+        <path
+          d="M 10,48 C 36,60 66,22 96,34"
+          fill="none"
+          stroke="#A47AE0"
+          strokeWidth="2"
+          strokeDasharray="5 5"
+          strokeLinecap="round"
+        />
+        {/* Tiny Golden Paper Airplane */}
+        <polygon
+          points="92,28 134,14 112,44 106,33"
+          fill="#FFC928"
+          stroke="#D69908"
+          strokeWidth="1.2"
+          strokeLinejoin="round"
+        />
+        <polygon points="106,33 134,14 104,40" fill="#F2B21B" />
+      </svg>
+
+      {/* Section Heading: "أبطال من عالم رقيم" + Organic Golden Crayon Underline */}
+      <div className="relative z-10 mb-8 flex flex-col items-center text-center sm:mb-10">
+        <div className="flex items-center justify-center gap-3">
+          {/* Tiny yellow rays on start */}
+          <svg
             aria-hidden="true"
-          />
-          <h2 className="text-[28px] leading-[1.3] font-extrabold text-[#43158C] sm:text-[38px] lg:text-[42px]">
+            viewBox="0 0 24 28"
+            className="h-6 w-5 shrink-0"
+          >
+            <line
+              x1="4"
+              y1="6"
+              x2="18"
+              y2="11"
+              stroke="#FFC928"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
+            <line
+              x1="2"
+              y1="14"
+              x2="16"
+              y2="15"
+              stroke="#FFC928"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
+            <line
+              x1="6"
+              y1="22"
+              x2="18"
+              y2="19"
+              stroke="#FFC928"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
+          </svg>
+
+          <h2 className="text-[28px] leading-[1.3] font-black text-[#43158C] sm:text-[38px] lg:text-[42px]">
             {isAr ? "أبطال من عالم رقيم" : "Heroes from Raqeem's World"}
           </h2>
-          <Sparkles
-            className="h-5 w-5 shrink-0 text-[#FFC928]"
+
+          {/* Tiny yellow rays on end */}
+          <svg
             aria-hidden="true"
+            viewBox="0 0 24 28"
+            className="h-6 w-5 shrink-0 -scale-x-100"
+          >
+            <line
+              x1="4"
+              y1="6"
+              x2="18"
+              y2="11"
+              stroke="#FFC928"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
+            <line
+              x1="2"
+              y1="14"
+              x2="16"
+              y2="15"
+              stroke="#FFC928"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
+            <line
+              x1="6"
+              y1="22"
+              x2="18"
+              y2="19"
+              stroke="#FFC928"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
+          </svg>
+        </div>
+
+        {/* Organic Hand-Drawn Yellow Crayon Underline */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 240 16"
+          className="mt-1.5 h-3.5 w-48 sm:w-60"
+        >
+          <path
+            d="M 6,11 C 68,5 162,4 234,9"
+            fill="none"
+            stroke="#FFC928"
+            strokeWidth="6.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      </div>
+
+      {/* ================= DESKTOP: Connected 3-Arch Carved Lavender Storybook Library ================= */}
+      <div className={cn("hidden w-full md:block", desktopGridClass)}>
+        <div className="relative rounded-[28px] border-[3px] border-[#B68CE8] bg-gradient-to-b from-[#E5D4FA] via-[#DCC5F7] to-[#D1B5F4] p-4 shadow-[0_22px_48px_-14px_rgba(88,42,148,0.28)] ring-2 ring-inset ring-white/50 lg:p-5">
+          <div
+            className={cn(
+              "grid items-stretch gap-4 lg:gap-5",
+              count === 1
+                ? "grid-cols-1"
+                : count === 2
+                  ? "grid-cols-2"
+                  : "grid-cols-3",
+            )}
+          >
+            {items.map((item, idx) => (
+              <LibraryArchUnit
+                key={item.id}
+                item={item}
+                alcoveIndex={idx}
+                isAr={isAr}
+                onOpen={openItem}
+                isCenterArch={count === 3 ? idx === 1 : idx === 0}
+              />
+            ))}
+          </div>
+
+          {/* Bottom Library Base Molding */}
+          <div
+            aria-hidden="true"
+            className="mt-4 h-3 w-full rounded-full bg-gradient-to-b from-[#CAAAF0] to-[#B68EE6] shadow-inner"
           />
         </div>
       </div>
 
-      {/* ================= DESKTOP VIEW (1–3 printed books standing on one wooden shelf) ================= */}
-      <div className="hidden w-full flex-col items-center md:flex">
-        <div className={cn("mx-auto w-full", desktopWrapperClass)}>
-          {/* Books resting on uniform baseline */}
-          <div
-            className={cn(
-              "grid items-end gap-8 px-8 lg:gap-10 lg:px-12",
-              desktopGridClass,
-            )}
-          >
-            {items.map((item) => {
-              const title = isAr ? item.titleAr : item.titleEn;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={(e) => openItem(item, e.currentTarget)}
-                  aria-label={
-                    isAr ? `افتح قصة ${title}` : `Open story ${title}`
-                  }
-                  className="w-full cursor-pointer text-start transition-transform duration-300 hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6324C5] focus-visible:ring-offset-4 motion-reduce:transition-none"
-                >
-                  <BookCoverFrame imageUrl={item.originalPhotoUrl} alt={title} />
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Continuous honey-wood shelf plank directly under the books */}
-          <WoodenShelfPlank className="-mt-[3px]" />
-
-          {/* Titles, short summaries, and "اقرأ القصة" links aligned under each book */}
-          <div
-            className={cn(
-              "mt-6 grid gap-8 px-6 text-center lg:gap-10 lg:px-8",
-              desktopGridClass,
-            )}
-          >
-            {items.map((item) => {
-              const title = isAr ? item.titleAr : item.titleEn;
-              const summary = isAr ? item.shortSummaryAr : item.shortSummaryEn;
-
-              return (
-                <div
-                  key={`meta-${item.id}`}
-                  className="flex flex-col items-center gap-2"
-                >
-                  <h3 className="text-[20px] leading-[1.35] font-extrabold text-[#3B126E] lg:text-[22px]">
-                    {title}
-                  </h3>
-                  <p className="line-clamp-2 max-w-[260px] text-[14px] leading-[1.7] font-medium text-[#625B75]">
-                    {summary}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={(e) => openItem(item, e.currentTarget)}
-                    className="mt-1 inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 border-b-2 border-[#6324C5]/60 pb-0.5 text-[15px] font-extrabold text-[#6324C5] transition-colors hover:border-[#43158C] hover:text-[#43158C]"
-                  >
-                    <span>{isAr ? "اقرأ القصة" : "Read Story"}</span>
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* ================= MOBILE VIEW (3-Book 3D Perspective Shelf Stage + 450ms Smooth Coverflow) ================= */}
+      {/* ================= MOBILE: Single Main Arch + Peeking Neighbor + 350ms Whole-Arch Slide ================= */}
       <div
         className="flex w-full max-w-full flex-col items-center overflow-hidden touch-pan-y md:hidden"
         onTouchStart={handleTouchStart}
@@ -235,120 +419,58 @@ export function PortfolioBookshelfSection({
           setDragOffsetPx(0);
         }}
       >
-        {/* Fixed-height 3D stage on top of stationary wooden shelf */}
-        <div className="relative w-full max-w-[390px] overflow-hidden pt-2">
+        {/* Sliding Track: each arch moves as ONE complete unit (book + shelf + plaque) in 350ms */}
+        <div className="relative w-full overflow-hidden py-2">
           <div
-            className="relative mx-auto h-[205px] w-full sm:h-[220px]"
+            dir="ltr"
+            className="flex items-stretch"
             style={{
-              perspective: "1100px",
-              transform: isDragging
-                ? `translate3d(${dragOffsetPx}px, 0, 0)`
-                : "translate3d(0, 0, 0)",
+              // Center the active arch (~80% width) so adjacent arches peek cleanly on the edges!
+              transform: `translate3d(calc(${10 - safeIndex * 80}% + ${dragOffsetPx}px), 0, 0)`,
               transition: isDragging
                 ? "none"
-                : "transform 450ms cubic-bezier(0.22, 1, 0.36, 1)",
+                : "transform 350ms cubic-bezier(0.22, 1, 0.36, 1)",
             }}
           >
             {items.map((item, idx) => {
-              const slot = getMobileSlot(idx);
-              if (slot === 2) return null;
-
-              const title = isAr ? item.titleAr : item.titleEn;
-              const isCenter = slot === 0;
-              const isOutgoing = previousIndex === idx && !isCenter;
-
-              // RTL: prev (-1) sits to the RIGHT (+X), next (+1) sits to the LEFT (-X).
-              // LTR: prev (-1) sits to the LEFT (-X), next (+1) sits to the RIGHT (+X).
-              const sideDirection =
-                slot === -1 ? (isAr ? 1 : -1) : slot === 1 ? (isAr ? -1 : 1) : 0;
-
-              // Side books sit at 85% scale behind center, tilted slightly inward toward center
-              const translateXPercent = sideDirection * 56;
-              const rotateYDeg = sideDirection * -20;
-              const scaleVal = isCenter ? 1 : 0.85;
-              const zIndexVal = isCenter ? 30 : isOutgoing ? 20 : 12;
-
+              const isActive = idx === safeIndex;
               return (
-                <button
+                <div
                   key={item.id}
-                  type="button"
-                  onClick={(e) => {
-                    if (isCenter) {
-                      openItem(item, e.currentTarget);
-                    } else {
-                      navigateTo(idx);
-                    }
-                  }}
-                  aria-label={
-                    isCenter
-                      ? isAr
-                        ? `افتح قصة ${title}`
-                        : `Open story ${title}`
-                      : isAr
-                        ? `عرض ${title}`
-                        : `View ${title}`
-                  }
-                  aria-current={isCenter ? "true" : undefined}
+                  dir={isAr ? "rtl" : "ltr"}
                   className={cn(
-                    "absolute bottom-0 left-1/2 w-[62%] max-w-[235px] origin-bottom cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6324C5]",
-                    "transition-[transform,opacity,filter] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-opacity motion-reduce:duration-150",
+                    "w-[80%] shrink-0 px-2 transition-opacity duration-300",
+                    isActive ? "opacity-100" : "opacity-65",
                   )}
-                  style={{
-                    zIndex: zIndexVal,
-                    opacity: isCenter ? 1 : 0.96,
-                    filter: isCenter ? "brightness(1)" : "brightness(0.95)",
-                    transform: `translate3d(calc(-50% + ${translateXPercent}%), 0px, ${isCenter ? 0 : -40}px) scale(${scaleVal}) rotateY(${rotateYDeg}deg)`,
-                  }}
                 >
-                  <BookCoverFrame imageUrl={item.originalPhotoUrl} alt={title} />
-                </button>
+                  <div className="rounded-[24px] border-[3px] border-[#B68CE8] bg-gradient-to-b from-[#E5D4FA] via-[#DCC5F7] to-[#D1B5F4] p-2.5 shadow-[0_14px_30px_-10px_rgba(88,42,148,0.24)]">
+                    <LibraryArchUnit
+                      item={item}
+                      alcoveIndex={idx}
+                      isAr={isAr}
+                      onOpen={openItem}
+                      isCenterArch
+                    />
+                  </div>
+                </div>
               );
             })}
           </div>
-
-          {/* Stationary honey-wood shelf plank */}
-          <div className="px-2">
-            <WoodenShelfPlank className="-mt-[3px]" />
-          </div>
         </div>
 
-        {/* Reserved-height active book details (synced by activeMobileItem.id, zero layout jump) */}
-        {activeMobileItem && (
-          <div
-            key={activeMobileItem.id}
-            className="mt-5 flex min-h-[132px] max-w-xs flex-col items-center justify-start gap-1.5 px-4 text-center"
-          >
-            <h3 className="text-[22px] leading-[1.35] font-extrabold text-[#3B126E]">
-              {isAr ? activeMobileItem.titleAr : activeMobileItem.titleEn}
-            </h3>
-            <p className="line-clamp-2 text-[14px] leading-[1.7] font-medium text-[#625B75]">
-              {isAr
-                ? activeMobileItem.shortSummaryAr
-                : activeMobileItem.shortSummaryEn}
-            </p>
-            <button
-              type="button"
-              onClick={(e) => openItem(activeMobileItem, e.currentTarget)}
-              className="mt-1 inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 border-b-2 border-[#6324C5]/65 pb-0.5 text-[15px] font-extrabold text-[#6324C5]"
-            >
-              <span>{isAr ? "اقرأ القصة" : "Read Story"}</span>
-            </button>
-          </div>
-        )}
-
-        {/* Arrows + Pagination Dots row (hidden when <= 1 book) */}
+        {/* Circular Prev/Next Arrows + Pagination Dots (hidden when <= 1 book) */}
         {count > 1 && (
-          <div className="mt-2 flex items-center justify-center gap-5">
+          <div className="mt-4 flex items-center justify-center gap-5">
             <button
               type="button"
               onClick={goPrev}
               aria-label={isAr ? "الكتاب السابق" : "Previous book"}
-              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#6324C5] text-white shadow-[0_6px_16px_-4px_rgba(99,36,197,0.45)] transition-transform hover:scale-105 hover:bg-[#541CA9] active:scale-95"
+              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#6324C5] text-white shadow-[0_6px_16px_-4px_rgba(99,36,197,0.48)] transition-transform hover:scale-105 hover:bg-[#541CA9] active:scale-95"
             >
               {isAr ? (
-                <ArrowRight className="h-5 w-5" aria-hidden="true" />
+                <ChevronRight className="h-5 w-5" aria-hidden="true" />
               ) : (
-                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
               )}
             </button>
 
@@ -358,7 +480,7 @@ export function PortfolioBookshelfSection({
               aria-label={isAr ? "تنقل بين الأعمال" : "Browse works"}
             >
               {items.map((item, idx) => {
-                const isActive = item.id === activeMobileItem?.id;
+                const isActive = idx === safeIndex;
                 return (
                   <button
                     key={item.id}
@@ -367,15 +489,13 @@ export function PortfolioBookshelfSection({
                     aria-selected={isActive}
                     onClick={() => navigateTo(idx)}
                     aria-label={
-                      isAr
-                        ? `عرض ${item.titleAr}`
-                        : `View ${item.titleEn}`
+                      isAr ? `عرض ${item.titleAr}` : `View ${item.titleEn}`
                     }
                     className={cn(
                       "h-2.5 w-2.5 cursor-pointer rounded-full transition-all duration-300",
                       isActive
                         ? "scale-125 bg-[#6324C5]"
-                        : "bg-[#C9B3EC] hover:bg-[#A685DF]",
+                        : "bg-[#C7B0EA] hover:bg-[#A685DF]",
                     )}
                   />
                 );
@@ -386,29 +506,34 @@ export function PortfolioBookshelfSection({
               type="button"
               onClick={goNext}
               aria-label={isAr ? "الكتاب التالي" : "Next book"}
-              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#6324C5] text-white shadow-[0_6px_16px_-4px_rgba(99,36,197,0.45)] transition-transform hover:scale-105 hover:bg-[#541CA9] active:scale-95"
+              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#6324C5] text-white shadow-[0_6px_16px_-4px_rgba(99,36,197,0.48)] transition-transform hover:scale-105 hover:bg-[#541CA9] active:scale-95"
             >
               {isAr ? (
-                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
               ) : (
-                <ArrowRight className="h-5 w-5" aria-hidden="true" />
+                <ChevronRight className="h-5 w-5" aria-hidden="true" />
               )}
             </button>
           </div>
         )}
       </div>
 
-      {/* Bottom Centered CTA: "المزيد من الأعمال" -> /works */}
-      <div className="mt-7 flex justify-center sm:mt-10">
+      {/* Bottom Centered CTA: "المزيد من الأعمال" + Left Arrow -> /works */}
+      <div className="mt-7 flex justify-center sm:mt-9">
         <Link
           href="/works"
-          className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#6324C5] px-9 py-3 text-[16px] font-extrabold text-white shadow-[0_12px_28px_-6px_rgba(99,36,197,0.48)] transition-all hover:-translate-y-0.5 hover:bg-[#541CA9] active:translate-y-0"
+          className="inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-full bg-gradient-to-b from-[#6C1EA6] to-[#4E117C] px-9 py-3 text-[16px] font-extrabold text-white shadow-[0_12px_28px_-6px_rgba(99,36,197,0.48)] transition-all hover:-translate-y-0.5 hover:from-[#7722B5] hover:to-[#5A158E] active:translate-y-0"
         >
           <span>{isAr ? "المزيد من الأعمال" : "More Works"}</span>
+          {isAr ? (
+            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+          )}
         </Link>
       </div>
 
-      {/* Case Study Popup Modal */}
+      {/* Open-Book Details Modal (connected to exact same A4 cover image & gallery) */}
       <PortfolioCaseStudyModal
         item={selectedItem}
         isAr={isAr}

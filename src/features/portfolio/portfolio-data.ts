@@ -30,6 +30,34 @@ export interface PortfolioShowcaseItem {
   pageCount: 12 | 24;
   showOnHome: boolean;
   homeSortOrder: number;
+  /** Optional ordered extra images uploaded by Admin; cover (`originalPhotoUrl`) is always first. */
+  galleryImages: string[];
+}
+
+/**
+ * Builds the ordered gallery list for a book modal:
+ * Position 0 is ALWAYS the book's exact external cover (`originalPhotoUrl`),
+ * followed by any valid unique extra images in their saved order.
+ */
+export function buildBookGalleryImages(item: PortfolioShowcaseItem): string[] {
+  const cover = item.originalPhotoUrl?.trim();
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  if (cover) {
+    seen.add(cover);
+    result.push(cover);
+  }
+
+  for (const raw of item.galleryImages ?? []) {
+    const url = typeof raw === "string" ? raw.trim() : "";
+    if (url && !seen.has(url)) {
+      seen.add(url);
+      result.push(url);
+    }
+  }
+
+  return result;
 }
 
 export const DEFAULT_HOME_PORTFOLIO_COUNT = 3;
@@ -91,6 +119,10 @@ export const DEFAULT_PORTFOLIO_ITEMS: PortfolioShowcaseItem[] = [
     pageCount: 24,
     showOnHome: false,
     homeSortOrder: 0,
+    galleryImages: [
+      "/images/stitch/selim-3-coloring.png",
+      "/images/stitch/hero-main.png",
+    ],
   },
   {
     id: "demo-farida-garden",
@@ -128,20 +160,20 @@ export const DEFAULT_PORTFOLIO_ITEMS: PortfolioShowcaseItem[] = [
     pageCount: 12,
     showOnHome: false,
     homeSortOrder: 0,
+    galleryImages: ["/images/stitch/farida-3-coloring.png"],
   },
 ];
 
 function mapDbRowToShowcase(row: PortfolioEntryRow): PortfolioShowcaseItem {
   const isDemo = row.kind === "sample" || !row.guardian_consent_verified;
   const slug = row.slug || row.id;
-  const summaryAr =
-    row.short_summary_ar ||
-    row.description_ar ||
-    "قصة تلوين مخصصة مرسومة بعناية لتجعل صاحب الكتاب بطل الحكاية.";
-  const summaryEn =
-    row.short_summary_en ||
-    row.description_en ||
-    "A hand-crafted personalized coloring story starring the book owner as the hero.";
+  const summaryAr = (row.short_summary_ar || row.description_ar || "").trim();
+  const summaryEn = (row.short_summary_en || row.description_en || "").trim();
+  const rawGallery = Array.isArray(row.gallery_images)
+    ? row.gallery_images.filter(
+        (u): u is string => typeof u === "string" && u.trim().length > 0,
+      )
+    : [];
 
   return {
     id: row.id,
@@ -150,24 +182,12 @@ function mapDbRowToShowcase(row: PortfolioEntryRow): PortfolioShowcaseItem {
     titleEn: row.title_en || row.title,
     shortSummaryAr: summaryAr,
     shortSummaryEn: summaryEn,
-    storyInterestsAr:
-      row.story_interests_ar ||
-      "تم تصميم هذه القصة خصيصًا بناءً على اهتمامات وهوايات صاحب الكتاب المفضلة.",
-    storyInterestsEn:
-      row.story_interests_en ||
-      "Crafted around the book owner's favorite hobbies and everyday passions.",
-    storyIdeaAr:
-      row.story_idea_ar ||
-      "حوّل فريق رقيم هذه الاهتمامات إلى سيناريو ومشاهد تلوين مترابطة مليئة بالتفاصيل الممتعة.",
-    storyIdeaEn:
-      row.story_idea_en ||
-      "Our artists turned those passions into a cohesive coloring adventure packed with joyful scenes.",
-    storyHeroAr:
-      row.story_hero_ar ||
-      "تم رسم ملامح البطل بعناية ليتصدر الغلاف وكل صفحة في الكتاب بطباعة فاخرة على ورق سميك.",
-    storyHeroEn:
-      row.story_hero_en ||
-      "Their likeness was hand-illustrated onto the cover and every page, printed on thick premium paper.",
+    storyInterestsAr: (row.story_interests_ar || "").trim(),
+    storyInterestsEn: (row.story_interests_en || "").trim(),
+    storyIdeaAr: (row.story_idea_ar || "").trim(),
+    storyIdeaEn: (row.story_idea_en || "").trim(),
+    storyHeroAr: (row.story_hero_ar || "").trim(),
+    storyHeroEn: (row.story_hero_en || "").trim(),
     childLabelAr: row.title_ar || row.title,
     childLabelEn: row.title_en || row.title,
     themeAr: summaryAr,
@@ -184,6 +204,7 @@ function mapDbRowToShowcase(row: PortfolioEntryRow): PortfolioShowcaseItem {
     showOnHome: Boolean(row.show_on_home),
     homeSortOrder:
       typeof row.home_sort_order === "number" ? row.home_sort_order : 0,
+    galleryImages: rawGallery,
   };
 }
 
