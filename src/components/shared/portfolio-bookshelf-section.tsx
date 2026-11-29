@@ -161,17 +161,22 @@ export function PortfolioBookshelfSection({
   const navigateTo = useCallback(
     (nextIdx: number) => {
       if (count <= 1) return;
-      const normalized = ((nextIdx % count) + count) % count;
-      setActiveIndex(normalized);
+      const clamped = Math.max(0, Math.min(count - 1, nextIdx));
+      setActiveIndex(clamped);
     },
     [count],
   );
 
+  const canGoPrev = safeIndex > 0;
+  const canGoNext = safeIndex < count - 1;
+
   const goNext = useCallback(() => {
+    if (safeIndex >= count - 1) return;
     navigateTo(safeIndex + 1);
-  }, [navigateTo, safeIndex]);
+  }, [count, navigateTo, safeIndex]);
 
   const goPrev = useCallback(() => {
+    if (safeIndex <= 0) return;
     navigateTo(safeIndex - 1);
   }, [navigateTo, safeIndex]);
 
@@ -407,7 +412,7 @@ export function PortfolioBookshelfSection({
         </div>
       </div>
 
-      {/* ================= MOBILE: Single Main Arch + Peeking Neighbor + 350ms Whole-Arch Slide ================= */}
+      {/* ================= MOBILE: Full-Width Works-Style Arch Card + Smooth RTL/LTR Slide ================= */}
       <div
         className="flex w-full max-w-full flex-col items-center overflow-hidden touch-pan-y md:hidden"
         onTouchStart={handleTouchStart}
@@ -419,42 +424,35 @@ export function PortfolioBookshelfSection({
           setDragOffsetPx(0);
         }}
       >
-        {/* Sliding Track: each arch moves as ONE complete unit (book + shelf + plaque) in 350ms */}
+        {/* Sliding Track: each arch matches /works mobile card width (max-w-[330px]) and glides in native RTL/LTR order */}
         <div className="relative w-full overflow-hidden py-2">
           <div
-            dir="ltr"
+            dir={isAr ? "rtl" : "ltr"}
             className="flex items-stretch"
             style={{
-              // Center the active arch (~80% width) so adjacent arches peek cleanly on the edges!
-              transform: `translate3d(calc(${10 - safeIndex * 80}% + ${dragOffsetPx}px), 0, 0)`,
+              transform: `translate3d(calc(${isAr ? safeIndex * 100 : -safeIndex * 100}% + ${dragOffsetPx}px), 0, 0)`,
               transition: isDragging
                 ? "none"
                 : "transform 350ms cubic-bezier(0.22, 1, 0.36, 1)",
             }}
           >
-            {items.map((item, idx) => {
-              const isActive = idx === safeIndex;
-              return (
-                <div
-                  key={item.id}
-                  dir={isAr ? "rtl" : "ltr"}
-                  className={cn(
-                    "w-[80%] shrink-0 px-2 transition-opacity duration-300",
-                    isActive ? "opacity-100" : "opacity-65",
-                  )}
-                >
-                  <div className="rounded-[24px] border-[3px] border-[#B68CE8] bg-gradient-to-b from-[#E5D4FA] via-[#DCC5F7] to-[#D1B5F4] p-2.5 shadow-[0_14px_30px_-10px_rgba(88,42,148,0.24)]">
-                    <LibraryArchUnit
-                      item={item}
-                      alcoveIndex={idx}
-                      isAr={isAr}
-                      onOpen={openItem}
-                      isCenterArch
-                    />
-                  </div>
+            {items.map((item, idx) => (
+              <div
+                key={item.id}
+                dir={isAr ? "rtl" : "ltr"}
+                className="flex w-full shrink-0 justify-center px-1"
+              >
+                <div className="w-full max-w-[330px] rounded-[24px] border-[3px] border-[#B68CE8] bg-gradient-to-b from-[#E5D4FA] via-[#DCC5F7] to-[#D1B5F4] p-3 shadow-[0_16px_32px_-10px_rgba(88,42,148,0.24)]">
+                  <LibraryArchUnit
+                    item={item}
+                    alcoveIndex={idx}
+                    isAr={isAr}
+                    onOpen={openItem}
+                    isCenterArch
+                  />
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
         </div>
 
@@ -464,8 +462,9 @@ export function PortfolioBookshelfSection({
             <button
               type="button"
               onClick={goPrev}
+              disabled={!canGoPrev}
               aria-label={isAr ? "الكتاب السابق" : "Previous book"}
-              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#6324C5] text-white shadow-[0_6px_16px_-4px_rgba(99,36,197,0.48)] transition-transform hover:scale-105 hover:bg-[#541CA9] active:scale-95"
+              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#6324C5] text-white shadow-[0_6px_16px_-4px_rgba(99,36,197,0.48)] transition-all hover:scale-105 hover:bg-[#541CA9] active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 disabled:shadow-none disabled:hover:scale-100 disabled:hover:bg-[#6324C5]"
             >
               {isAr ? (
                 <ChevronRight className="h-5 w-5" aria-hidden="true" />
@@ -505,8 +504,9 @@ export function PortfolioBookshelfSection({
             <button
               type="button"
               onClick={goNext}
+              disabled={!canGoNext}
               aria-label={isAr ? "الكتاب التالي" : "Next book"}
-              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#6324C5] text-white shadow-[0_6px_16px_-4px_rgba(99,36,197,0.48)] transition-transform hover:scale-105 hover:bg-[#541CA9] active:scale-95"
+              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#6324C5] text-white shadow-[0_6px_16px_-4px_rgba(99,36,197,0.48)] transition-all hover:scale-105 hover:bg-[#541CA9] active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 disabled:shadow-none disabled:hover:scale-100 disabled:hover:bg-[#6324C5]"
             >
               {isAr ? (
                 <ChevronLeft className="h-5 w-5" aria-hidden="true" />

@@ -113,8 +113,30 @@ describe("Portfolio Bookshelf & Full Works Acceptance Tests", () => {
     expect(tabs).toHaveLength(3);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
 
+    // At card 1, Prev is disabled so it never jumps backward to the last card (#3)
+    const prevBtn = screen.getByRole("button", { name: "الكتاب السابق" });
+    const nextBtn = screen.getByRole("button", { name: "الكتاب التالي" });
+    expect(prevBtn).toBeDisabled();
+    expect(nextBtn).toBeEnabled();
+
     // Click next arrow -> moves to work-2, dot #2 becomes active
-    fireEvent.click(screen.getByRole("button", { name: "الكتاب التالي" }));
+    fireEvent.click(nextBtn);
+    expect(screen.getAllByRole("tab")[1]).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(prevBtn).toBeEnabled();
+
+    // Click next arrow again -> moves to work-3, next becomes disabled
+    fireEvent.click(nextBtn);
+    expect(screen.getAllByRole("tab")[2]).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(nextBtn).toBeDisabled();
+
+    // Go back to work-2
+    fireEvent.click(prevBtn);
     expect(screen.getAllByRole("tab")[1]).toHaveAttribute(
       "aria-selected",
       "true",
