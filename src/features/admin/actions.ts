@@ -66,7 +66,7 @@ export async function adminSignInAction(formData: FormData): Promise<{
   if (signInErr) {
     return {
       ok: false,
-      error: "بيانات تسجيل الدخول غير صحيحة. يرجى التأكد من البريد وكلمة المرور.",
+      error: "تعذّر تسجيل الدخول. راجع البريد الإلكتروني وكلمة المرور.",
     };
   }
 
@@ -77,8 +77,7 @@ export async function adminSignInAction(formData: FormData): Promise<{
     await supabase.auth.signOut();
     return {
       ok: false,
-      error:
-        "هذا الحساب غير مُدرج في قائمة مسؤول النظام المعتمد (Single Admin Allowlist).",
+      error: "تعذّر تسجيل الدخول. هذا الحساب غير مصرح له بدخول لوحة التحكم.",
     };
   }
 

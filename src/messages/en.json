@@ -263,5 +263,19 @@
     "terms": "Terms & Conditions",
     "contactPending": "Delivery across all 27 Egyptian governorates",
     "rights": "Raqeem © {year}"
+  },
+  "adminLogin": {
+    "title": "Admin Sign In",
+    "subtitle": "Sign in with the admin account to manage orders and books.",
+    "emailLabel": "Email Address",
+    "passwordLabel": "Password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "submitButton": "Sign In to Dashboard",
+    "submittingButton": "Signing in…",
+    "defaultError": "Could not sign in. Check your email and password.",
+    "networkError": "Connection failed. Please try again.",
+    "logoAlt": "Raqeem",
+    "studioAlt": "Raqeem coloring studio"
   }
 }
