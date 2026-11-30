@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { CHILD_PHOTOS_BUCKET } from "@/lib/security/upload-validation";
 import type {
@@ -54,20 +55,64 @@ export function formatWhatsAppLink(phone: string, reference?: string): string {
   return `https://wa.me/${intlPhone}?text=${encodeURIComponent(text)}`;
 }
 
-export async function getAdminOverviewAndRecentOrders(): Promise<{
+export interface PaginatedRecentOrdersResult {
+  orders: OrderRow[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+}
+
+export async function getPaginatedRecentOrders(
+  page = 1,
+  pageSize = 5,
+): Promise<PaginatedRecentOrdersResult> {
+  const supabase = await createSupabaseServerClient();
+  const safePageSize = Math.max(1, Math.min(25, Math.floor(pageSize)));
+  const requestedPage = Math.max(1, Math.floor(page));
+
+  const { count } = await supabase
+    .from("orders")
+    .select("id", { count: "exact", head: true });
+
+  const totalCount = count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / safePageSize));
+  const safePage = Math.min(requestedPage, totalPages);
+  const from = (safePage - 1) * safePageSize;
+  const to = from + safePageSize - 1;
+
+  const { data } = await supabase
+    .from("orders")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(from, to);
+
+  return {
+    orders: (data ?? []) as OrderRow[],
+    page: safePage,
+    pageSize: safePageSize,
+    totalCount,
+    totalPages,
+  };
+}
+
+export const getAdminOverviewAndRecentOrders = cache(async (): Promise<{
   counts: AdminOverviewCounts;
   recentOrders: OrderRow[];
+  totalOrdersCount: number;
   recentNotifications: AdminNotificationRow[];
   governorates: GovernorateRow[];
-}> {
+}> => {
   const supabase = await createSupabaseServerClient();
 
   const [ordersRes, unreadRes, recentNotifsRes, govsRes] = await Promise.all([
     supabase
       .from("orders")
-      .select("*")
+      .select("*", { count: "exact" })
       .order("created_at", { ascending: false })
-      .limit(100),
+      .order("id", { ascending: false })
+      .limit(500),
     supabase
       .from("admin_notifications")
       .select("id", { count: "exact", head: true })
@@ -76,7 +121,7 @@ export async function getAdminOverviewAndRecentOrders(): Promise<{
       .from("admin_notifications")
       .select("*")
       .order("created_at", { ascending: false })
-      .limit(6),
+      .limit(20),
     supabase
       .from("shipping_rates")
       .select("*")
@@ -84,6 +129,7 @@ export async function getAdminOverviewAndRecentOrders(): Promise<{
   ]);
 
   const orders = (ordersRes.data ?? []) as OrderRow[];
+  const exactTotalCount = ordersRes.count ?? orders.length;
   const governorates = (govsRes.data ?? []) as GovernorateRow[];
 
   const stageCounts: Record<OrderLifecycleStage, number> = {
@@ -119,7 +165,7 @@ export async function getAdminOverviewAndRecentOrders(): Promise<{
   }
 
   const counts: AdminOverviewCounts = {
-    totalOrders: orders.length,
+    totalOrders: exactTotalCount,
     newPendingCount: stageCounts.new + stageCounts.contacted,
     inProductionCount:
       stageCounts.confirmed + stageCounts.designing + stageCounts.printing,
@@ -131,11 +177,12 @@ export async function getAdminOverviewAndRecentOrders(): Promise<{
 
   return {
     counts,
-    recentOrders: orders.slice(0, 15),
+    recentOrders: orders.slice(0, 5),
+    totalOrdersCount: exactTotalCount,
     recentNotifications: (recentNotifsRes.data ?? []) as AdminNotificationRow[],
     governorates,
   };
-}
+});
 
 export async function getFilteredAdminOrders(filters: {
   q?: string;
