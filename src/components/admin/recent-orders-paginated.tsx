@@ -243,6 +243,7 @@ export function RecentOrdersPaginated({
                           <span className="text-[11px] text-[#7D7096]">
                             {new Date(ord.created_at).toLocaleDateString(
                               "ar-EG",
+                              { timeZone: "Africa/Cairo" },
                             )}
                           </span>
                         </div>

@@ -243,7 +243,9 @@ export function AdminShell({
                       {notif.title_ar}
                     </span>
                     <span className="text-[11px] font-medium text-[#625B75]">
-                      {new Date(notif.created_at).toLocaleString("ar-EG")}
+                      {new Date(notif.created_at).toLocaleString("ar-EG", {
+                        timeZone: "Africa/Cairo",
+                      })}
                     </span>
                   </div>
                 </div>
@@ -438,8 +440,16 @@ export function AdminShell({
             </Link>
           </div>
 
-          {/* End (Left in RTL): Bell + Admin Identity (Eng. Taha + Glasses Boy Avatar) */}
+          {/* End (Left in RTL): Store Link + Bell + Admin Identity (Eng. Taha + Glasses Boy Avatar) */}
           <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+            <Link
+              href="/ar"
+              className="hidden items-center gap-1.5 rounded-xl border border-[#E8E1F2] bg-[#FAF7FF] px-3 py-2 text-xs font-extrabold text-[#43158C] transition-colors hover:bg-[#F3EAFF] md:inline-flex"
+            >
+              <span>عرض المتجر</span>
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+
             {/* Notification Bell */}
             <div ref={notifContainerRef} className="relative">
               <button

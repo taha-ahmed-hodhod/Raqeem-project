@@ -12,20 +12,27 @@ import {
   User,
 } from "lucide-react";
 import {
-  formatWhatsAppLink,
   getAdminOrderDetailById,
   LIFECYCLE_LABELS_AR,
 } from "@/features/admin/queries";
+import { buildOrderWhatsAppDraft } from "@/features/admin/whatsapp-draft";
 import { confirmOrderDepositAction } from "@/features/admin/actions";
 import { OrderStatusUpdateForm } from "@/features/admin/order-status-update-form";
 import type { OrderLifecycleStage } from "@/lib/supabase/types";
 
 export default async function AdminOrderDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ returnTo?: string }>;
 }) {
-  const { id } = await params;
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const safeReturnTo =
+    typeof query.returnTo === "string" &&
+    query.returnTo.startsWith("/admin/orders")
+      ? query.returnTo
+      : "/admin/orders";
   const { order, items, events, governorate } =
     await getAdminOrderDetailById(id);
 
@@ -62,7 +69,7 @@ export default async function AdminOrderDetailPage({
       ? Math.round(order.final_quote_piastres / 100)
       : null;
 
-  const waPhone = order.whatsapp_phone || order.phone;
+  const waDraft = buildOrderWhatsAppDraft(order);
 
   async function handleConfirmDeposit(formData: FormData) {
     "use server";
@@ -80,7 +87,7 @@ export default async function AdminOrderDetailPage({
     <div className="flex flex-col gap-6">
       <div>
         <Link
-          href="/admin/orders"
+          href={safeReturnTo}
           className="inline-flex items-center gap-1.5 text-sm font-bold text-primary-600 hover:underline"
         >
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -109,15 +116,17 @@ export default async function AdminOrderDetailPage({
 
         {/* Direct WhatsApp & Phone Call Actions */}
         <div className="flex flex-wrap items-center gap-2.5">
-          <a
-            href={formatWhatsAppLink(waPhone, order.reference)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-success px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-opacity hover:opacity-95"
-          >
-            <MessageCircle className="h-4 w-4" aria-hidden="true" />
-            <span>تواصل مع ولي الأمر عبر واتساب</span>
-          </a>
+          {waDraft.ok && waDraft.url && (
+            <a
+              href={waDraft.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-success px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-opacity hover:opacity-95"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              <span>تواصل مع ولي الأمر عبر واتساب</span>
+            </a>
+          )}
           <a
             href={`tel:${order.phone}`}
             className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-border bg-surface-muted px-4 py-2.5 text-sm font-bold text-foreground hover:bg-primary-50"

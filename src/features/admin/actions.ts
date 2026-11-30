@@ -152,6 +152,52 @@ export async function updateOrderStatusAndNotesAction(
   return { ok: true };
 }
 
+/**
+ * Inline status update used directly from the `/admin/orders` table/card
+ * dropdown. Uses the exact same admin authorization check, allowed lifecycle
+ * stages, legacy status mapping, and cache revalidation as order details.
+ */
+export async function updateOrderStageInlineAction(
+  orderId: string,
+  lifecycleStage: OrderLifecycleStage,
+): Promise<{ ok: boolean; error?: string }> {
+  const access = await verifyAdminAccess();
+  if (!access.authorized) {
+    return { ok: false, error: "غير مصرح لك بتعديل حالة الطلب." };
+  }
+
+  const trimmedId = orderId.trim();
+  if (!trimmedId || !VALID_LIFECYCLE_STAGES.includes(lifecycleStage)) {
+    return { ok: false, error: "حالة الطلب المختارة غير صالحة." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const legacyStatus = mapLifecycleToLegacyStatus(lifecycleStage);
+
+  const { error } = await supabase
+    .from("orders")
+    .update({
+      lifecycle_stage: lifecycleStage,
+      status: legacyStatus,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", trimmedId);
+
+  if (error) {
+    return {
+      ok: false,
+      error: "تعذّر حفظ الحالة الجديدة. حاول مرة أخرى.",
+    };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders");
+  revalidatePath(`/admin/orders/${trimmedId}`);
+  revalidatePath("/ar/track");
+  revalidatePath("/en/track");
+  return { ok: true };
+}
+
 export async function confirmOrderDepositAction(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {

@@ -184,6 +184,90 @@ export const getAdminOverviewAndRecentOrders = cache(async (): Promise<{
   };
 });
 
+export interface PaginatedFilteredOrdersResult {
+  orders: OrderRow[];
+  governorates: GovernorateRow[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+}
+
+/**
+ * Server-side filtered, searched, and deterministically paginated query for
+ * `/admin/orders` (5 orders per page by default). Applies search + stage + gov
+ * filters on Postgres BEFORE counting and slicing.
+ */
+export async function getPaginatedFilteredAdminOrders(filters: {
+  q?: string;
+  stage?: string;
+  gov?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<PaginatedFilteredOrdersResult> {
+  const supabase = await createSupabaseServerClient();
+  const safePageSize = Math.max(1, Math.min(25, Math.floor(filters.pageSize ?? 5)));
+  const requestedPage = Math.max(1, Math.floor(filters.page ?? 1));
+
+  const rawSearch = filters.q?.trim();
+  const safeTerm = rawSearch ? rawSearch.replace(/[,()%]/g, "").trim() : "";
+  const searchOrExpr = safeTerm
+    ? `reference.ilike.%${safeTerm}%,customer_name.ilike.%${safeTerm}%,phone.ilike.%${safeTerm}%,whatsapp_phone.ilike.%${safeTerm}%`
+    : null;
+
+  let countQuery = supabase
+    .from("orders")
+    .select("id", { count: "exact", head: true });
+  if (filters.stage && filters.stage !== "all") {
+    countQuery = countQuery.eq("lifecycle_stage", filters.stage);
+  }
+  if (filters.gov && filters.gov !== "all") {
+    countQuery = countQuery.eq("governorate", filters.gov);
+  }
+  if (searchOrExpr) {
+    countQuery = countQuery.or(searchOrExpr);
+  }
+
+  const [countRes, govsRes] = await Promise.all([
+    countQuery,
+    supabase
+      .from("shipping_rates")
+      .select("*")
+      .order("sort_order", { ascending: true }),
+  ]);
+
+  const totalCount = countRes.count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / safePageSize));
+  const safePage = Math.min(requestedPage, totalPages);
+  const from = (safePage - 1) * safePageSize;
+  const to = from + safePageSize - 1;
+
+  let dataQuery = supabase.from("orders").select("*");
+  if (filters.stage && filters.stage !== "all") {
+    dataQuery = dataQuery.eq("lifecycle_stage", filters.stage);
+  }
+  if (filters.gov && filters.gov !== "all") {
+    dataQuery = dataQuery.eq("governorate", filters.gov);
+  }
+  if (searchOrExpr) {
+    dataQuery = dataQuery.or(searchOrExpr);
+  }
+
+  const ordersRes = await dataQuery
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(from, to);
+
+  return {
+    orders: (ordersRes.data ?? []) as OrderRow[],
+    governorates: (govsRes.data ?? []) as GovernorateRow[],
+    page: safePage,
+    pageSize: safePageSize,
+    totalCount,
+    totalPages,
+  };
+}
+
 export async function getFilteredAdminOrders(filters: {
   q?: string;
   stage?: string;
