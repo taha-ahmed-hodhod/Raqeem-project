@@ -319,6 +319,55 @@ export async function getFilteredAdminOrders(filters: {
   };
 }
 
+export interface PaginatedOrderEventsResult {
+  events: OrderStatusEventRow[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+}
+
+/**
+ * Fetches a deterministically ordered page of `order_status_events` for a
+ * single order (`created_at DESC, id DESC`) — 5 events per page by default.
+ */
+export async function getPaginatedOrderStatusEvents(
+  orderId: string,
+  page = 1,
+  pageSize = 5,
+): Promise<PaginatedOrderEventsResult> {
+  const supabase = await createSupabaseServerClient();
+  const safePageSize = Math.max(1, Math.min(25, Math.floor(pageSize)));
+  const requestedPage = Math.max(1, Math.floor(page));
+
+  const { count } = await supabase
+    .from("order_status_events")
+    .select("id", { count: "exact", head: true })
+    .eq("order_id", orderId);
+
+  const totalCount = count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / safePageSize));
+  const safePage = Math.min(requestedPage, totalPages);
+  const from = (safePage - 1) * safePageSize;
+  const to = from + safePageSize - 1;
+
+  const { data } = await supabase
+    .from("order_status_events")
+    .select("*")
+    .eq("order_id", orderId)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(from, to);
+
+  return {
+    events: (data ?? []) as OrderStatusEventRow[],
+    page: safePage,
+    pageSize: safePageSize,
+    totalCount,
+    totalPages,
+  };
+}
+
 export async function getAdminOrderDetailById(orderId: string): Promise<{
   order: OrderRow | null;
   items: OrderItemWithSignedPhoto[];

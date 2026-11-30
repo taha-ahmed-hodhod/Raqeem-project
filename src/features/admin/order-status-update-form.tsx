@@ -25,12 +25,14 @@ export function OrderStatusUpdateForm({
   initialShippingEgp,
   initialFinalQuoteEgp,
   initialAdminNotes,
+  onSaved,
 }: {
   orderId: string;
   initialStage: OrderLifecycleStage;
   initialShippingEgp: number | null;
   initialFinalQuoteEgp: number | null;
   initialAdminNotes: string;
+  onSaved?: () => void;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -73,6 +75,7 @@ export function OrderStatusUpdateForm({
         title: "تم حفظ حالة الطلب بنجاح",
         description: `الحالة الحالية الآن: ${stageLabel}`,
       });
+      onSaved?.();
       router.refresh();
     });
   }
