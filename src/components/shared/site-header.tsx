@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
-import NextLink from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { Menu, PenTool, User, X } from "lucide-react";
 import { Link, usePathname, useRouter } from "@/lib/i18n/navigation";
@@ -13,6 +13,7 @@ import {
 } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { WhatsAppIcon } from "./whatsapp-icon";
+import { AdminTransitionScreen } from "./admin-transition-screen";
 
 interface NavItem {
   key: string;
@@ -97,6 +98,45 @@ export function SiteHeader() {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrollSectionKey, setScrollSectionKey] = useState<string | null>(null);
+  const [adminEntry, setAdminEntry] = useState<{
+    active: boolean;
+    error: string | null;
+  }>({ active: false, error: null });
+
+  const handleAdminPortalEntry = useCallback(async () => {
+    setMobileOpen(false);
+    setAdminEntry({ active: true, error: null });
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+
+    try {
+      const res = await fetch("/api/admin/session", {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        signal: controller.signal,
+      });
+
+      window.clearTimeout(timeoutId);
+
+      if (!res.ok) {
+        throw new Error("Session check failed");
+      }
+
+      const data = (await res.json()) as { authorized?: boolean };
+      const target = data.authorized ? "/admin" : "/admin/login";
+      window.location.assign(target);
+    } catch {
+      window.clearTimeout(timeoutId);
+      setAdminEntry({
+        active: true,
+        error: isAr
+          ? "تعذّر فتح لوحة التحكم الآن. تأكد من الاتصال بالإنترنت وحاول مرة أخرى."
+          : "Could not open the dashboard right now. Please check your connection and try again.",
+      });
+    }
+  }, [isAr]);
 
   const nextLocale: Locale = isAr ? "en" : "ar";
 
@@ -279,14 +319,15 @@ export function SiteHeader() {
             <span>{t("orderCta")}</span>
           </Link>
 
-          <NextLink
-            href="/admin/login"
+          <button
+            type="button"
+            onClick={handleAdminPortalEntry}
             title={isAr ? "تسجيل الدخول" : "Admin Login"}
             aria-label={isAr ? "تسجيل الدخول" : "Admin Login"}
-            className="hidden h-9 w-9 items-center justify-center rounded-full bg-[#4a00a2] text-white xl:flex"
+            className="hidden h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#4a00a2] text-white transition-transform hover:scale-105 hover:bg-[#3c0085] xl:flex"
           >
             <User className="h-4 w-4" aria-hidden="true" />
-          </NextLink>
+          </button>
 
           {/* Mobile Menu Toggle */}
           <button
@@ -350,18 +391,30 @@ export function SiteHeader() {
                 <span>{t("orderCta")}</span>
               </Link>
 
-              <NextLink
-                href="/admin/login"
-                onClick={() => setMobileOpen(false)}
-                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#4a00a2] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#3c0085]"
+              <button
+                type="button"
+                onClick={handleAdminPortalEntry}
+                className="flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#4a00a2] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#3c0085]"
               >
                 <User className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{isAr ? "تسجيل الدخول" : "Admin Login"}</span>
-              </NextLink>
+              </button>
             </div>
           </div>
         </nav>
       )}
+
+      {adminEntry.active &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <AdminTransitionScreen
+            isAr={isAr}
+            error={adminEntry.error}
+            onRetry={handleAdminPortalEntry}
+            onClose={() => setAdminEntry({ active: false, error: null })}
+          />,
+          document.body,
+        )}
     </header>
   );
 }
