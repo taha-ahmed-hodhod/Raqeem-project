@@ -334,51 +334,130 @@ export async function updateBookVariantPriceAction(
 
 export async function upsertPromotionTierAction(
   formData: FormData,
-): Promise<{ ok: boolean; error?: string }> {
-  await requireAdminAccess();
+): Promise<{
+  ok: boolean;
+  error?: string;
+  requiresLogin?: boolean;
+  promotion?: {
+    min_quantity: number;
+    percent: number;
+    active: boolean;
+    title_ar: string;
+    title_en: string;
+    starts_at: string | null;
+    ends_at: string | null;
+    updated_at: string;
+  };
+}> {
+  const access = await verifyAdminAccess();
+  if (!access.authorized) {
+    return {
+      ok: false,
+      requiresLogin: true,
+      error: "غير مصرح لك بتعديل عروض الخصومات. يرجى تسجيل الدخول بحساب الإدارة.",
+    };
+  }
 
-  const bookCount = Number(formData.get("bookCount"));
-  const percent = Number(formData.get("percent"));
-  const titleAr = String(formData.get("titleAr") ?? "").trim();
-  const titleEn = String(formData.get("titleEn") ?? "").trim();
-  const active = formData.get("active") === "true" || formData.get("active") === "on";
+  const rawBookCount = String(formData.get("bookCount") ?? "").trim();
+  const rawPercent = String(formData.get("percent") ?? "").trim();
+  const bookCount = Number(rawBookCount);
+  const percent = Number(rawPercent);
+  const titleArInput = String(formData.get("titleAr") ?? "").trim();
+  const titleEnInput = String(formData.get("titleEn") ?? "").trim();
+  const activeField = formData.get("active");
+  const preserveActive = formData.get("preserveActive") === "true";
 
   if (
+    rawBookCount === "" ||
     !Number.isInteger(bookCount) ||
     bookCount < 2 ||
-    bookCount > 50 ||
+    bookCount > 50
+  ) {
+    return {
+      ok: false,
+      error: "يرجى إدخال حد أدنى صحيح لعدد الكتب (عدد صحيح بين 2 و50).",
+    };
+  }
+
+  if (
+    rawPercent === "" ||
     !Number.isInteger(percent) ||
     percent < 0 ||
-    percent > 90
+    percent > 100
   ) {
-    return { ok: false, error: "بيانات عرض الخصم غير صالحة." };
+    return {
+      ok: false,
+      error: "يرجى إدخال نسبة خصم صحيحة بين 0% و100%.",
+    };
   }
 
   const supabase = await createSupabaseServerClient();
 
-  const { error } = await supabase
-    .from("discount_rules")
-    .upsert({
+  let active = activeField === "true" || activeField === "on";
+  if (preserveActive) {
+    const { data: existing } = await supabase
+      .from("discount_rules")
+      .select("active")
+      .eq("book_count", bookCount)
+      .maybeSingle();
+    active = existing ? Boolean(existing.active) : true;
+  }
+
+  const defaultTitleAr =
+    bookCount === 2
+      ? `خصم ${percent}% عند طلب كتابين`
+      : `خصم ${percent}% عند طلب ${bookCount} كتب أو أكثر`;
+  const defaultTitleEn =
+    bookCount === 2
+      ? `${percent}% off when ordering 2 books`
+      : `${percent}% off when ordering ${bookCount}+ books`;
+
+  const titleAr = titleArInput || defaultTitleAr;
+  const titleEn = titleEnInput || defaultTitleEn;
+  const updatedAt = new Date().toISOString();
+
+  const { error } = await supabase.from("discount_rules").upsert(
+    {
       book_count: bookCount,
       percent,
-      title_ar: titleAr || `خصم ${percent}% عند طلب ${bookCount} كتب أو أكثر`,
-      title_en: titleEn || `${percent}% off when ordering ${bookCount}+ books`,
+      title_ar: titleAr,
+      title_en: titleEn,
       active,
-      updated_at: new Date().toISOString(),
-    });
+      updated_at: updatedAt,
+    },
+    { onConflict: "book_count" },
+  );
 
   if (error) {
-    return { ok: false, error: error.message };
+    console.error("[upsertPromotionTierAction] failed:", error.code, error.message);
+    return {
+      ok: false,
+      error: `تعذّر حفظ شريحة الخصم (${error.message}).`,
+    };
   }
 
   revalidatePath("/admin/promotions");
+  revalidatePath("/", "layout");
   revalidatePath("/ar");
   revalidatePath("/en");
   revalidatePath("/ar/pricing");
   revalidatePath("/en/pricing");
   revalidatePath("/ar/order");
   revalidatePath("/en/order");
-  return { ok: true };
+
+  return {
+    ok: true,
+    promotion: {
+      min_quantity: bookCount,
+      percent,
+      active,
+      title_ar: titleAr,
+      title_en: titleEn,
+      starts_at: null,
+      ends_at: null,
+      updated_at: updatedAt,
+    },
+  };
 }
 
 export async function updateGovernorateShippingAction(

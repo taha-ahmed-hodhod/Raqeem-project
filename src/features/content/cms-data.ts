@@ -309,8 +309,9 @@ export async function getPublicCatalogAndCmsData(): Promise<PublicCatalogAndCmsD
         ? (variantsRes.data as BookVariantRow[])
         : DEFAULT_BOOK_VARIANTS;
 
+    // Preserve an empty array when Supabase succeeds and all promotions are disabled by admin
     const promotions =
-      promosRes.data && promosRes.data.length > 0
+      !promosRes.error && Array.isArray(promosRes.data)
         ? (promosRes.data as PromotionRow[])
         : DEFAULT_PROMOTIONS;
 

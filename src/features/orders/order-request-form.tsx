@@ -182,10 +182,14 @@ export function OrderRequestForm({
     createEmptyBookItem(defaultActivePageCount, 1),
   ]);
 
-  const variantsSignature = bookVariants
-    .map((v) => `${v.page_count}:${v.price_piastres}:${v.active ? 1 : 0}`)
-    .sort()
-    .join("|");
+  const variantsSignature = [
+    ...bookVariants
+      .map((v) => `v:${v.page_count}:${v.price_piastres}:${v.active ? 1 : 0}`)
+      .sort(),
+    ...promotions
+      .map((p) => `p:${p.min_quantity}:${p.percent}:${p.active ? 1 : 0}`)
+      .sort(),
+  ].join("|");
   const [prevVariantsSignature, setPrevVariantsSignature] =
     useState(variantsSignature);
   const [livePricingNotice, setLivePricingNotice] = useState<string | null>(

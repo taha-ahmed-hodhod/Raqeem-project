@@ -35,8 +35,9 @@ export function PackagesGrid({
   const variant24 = bookVariants.find((v) => v.page_count === 24 && v.active) ?? null;
   const hasIndividualVariants = Boolean(variant12 || variant24);
 
-  const promo2 = promotions.find((p) => p.min_quantity === 2 && p.active);
-  const promo3 = promotions.find((p) => p.min_quantity >= 3 && p.active);
+  const activePromotions = [...promotions]
+    .filter((p) => p.active && p.percent > 0)
+    .sort((a, b) => a.min_quantity - b.min_quantity);
 
   const corporateWhatsappUrl = getRaqeemWhatsAppUrl(
     isAr
@@ -318,27 +319,34 @@ export function PackagesGrid({
       {/* Unified Shared Details Bar Beneath the 3 Books */}
       <div className="mx-auto flex w-full max-w-5xl flex-col items-center gap-3 rounded-[24px] border border-[#E8E1F2] bg-[#FFFDF8] px-5 py-4 shadow-[0_8px_24px_-10px_rgba(99,36,197,0.12)]">
         <div className="flex flex-wrap items-center justify-center gap-3 text-[13px] font-extrabold text-[#241747] sm:gap-4">
-          {promo2 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F3EAFF] px-3.5 py-1.5 text-[#541CA9]">
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#6324C5]" aria-hidden="true" />
+          {activePromotions.map((promo, idx) => (
+            <span
+              key={promo.min_quantity}
+              className={
+                idx % 2 === 0
+                  ? "inline-flex items-center gap-1.5 rounded-full bg-[#F3EAFF] px-3.5 py-1.5 text-[#541CA9]"
+                  : "inline-flex items-center gap-1.5 rounded-full bg-[#FFF0F6] px-3.5 py-1.5 text-[#b02360]"
+              }
+            >
+              <Sparkles
+                className={
+                  idx % 2 === 0
+                    ? "h-3.5 w-3.5 shrink-0 text-[#6324C5]"
+                    : "h-3.5 w-3.5 shrink-0 text-[#F65C96]"
+                }
+                aria-hidden="true"
+              />
               <span>
                 {isAr
-                  ? `كتابان: خصم ${promo2.percent}%`
-                  : `2 Books: ${promo2.percent}% off`}
+                  ? promo.min_quantity === 2
+                    ? `كتابان: خصم ${promo.percent}%`
+                    : `${promo.min_quantity} كتب فأكثر: خصم ${promo.percent}%`
+                  : promo.min_quantity === 2
+                    ? `2 Books: ${promo.percent}% off`
+                    : `${promo.min_quantity}+ Books: ${promo.percent}% off`}
               </span>
             </span>
-          )}
-
-          {promo3 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF0F6] px-3.5 py-1.5 text-[#b02360]">
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#F65C96]" aria-hidden="true" />
-              <span>
-                {isAr
-                  ? `3 كتب فأكثر: خصم ${promo3.percent}%`
-                  : `3+ Books: ${promo3.percent}% off`}
-              </span>
-            </span>
-          )}
+          ))}
 
           <span className="inline-flex items-center gap-1.5 text-[#241747]">
             <Truck className="h-4 w-4 shrink-0 text-[#6324C5]" aria-hidden="true" />
