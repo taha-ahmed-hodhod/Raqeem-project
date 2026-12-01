@@ -54,6 +54,20 @@ import { WhatsAppIcon } from "./whatsapp-icon";
       </span>
       );
     }
+    if (iconKey === "youtube") {
+      return (
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FF0000] text-white shadow-xs ring-2 ring-white/90">
+        <svg
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          aria-hidden="true"
+          className="h-5 w-5"
+        >
+          <path d="M21.6 7.2a2.7 2.7 0 0 0-1.9-1.9C18 4.8 12 4.8 12 4.8s-6 0-7.7.5A2.7 2.7 0 0 0 2.4 7.2 28.4 28.4 0 0 0 2 12a28.4 28.4 0 0 0 .4 4.8 2.7 2.7 0 0 0 1.9 1.9c1.7.5 7.7.5 7.7.5s6 0 7.7-.5a2.7 2.7 0 0 0 1.9-1.9A28.4 28.4 0 0 0 22 12a28.4 28.4 0 0 0-.4-4.8ZM10 15.2V8.8L15.5 12 10 15.2Z" />
+        </svg>
+      </span>
+      );
+    }
     return (
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#6324C5] text-white shadow-xs ring-2 ring-white/90">
         <Globe className="h-5 w-5" aria-hidden="true" />

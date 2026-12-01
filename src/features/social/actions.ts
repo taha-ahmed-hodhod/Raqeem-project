@@ -1,8 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdminAccess } from "@/lib/security/admin-auth";
+import { verifyAdminAccess } from "@/lib/security/admin-auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { SocialLinkRow } from "@/lib/supabase/types";
 
 const ALLOWED_ICONS = [
   "whatsapp",
@@ -13,7 +14,10 @@ const ALLOWED_ICONS = [
   "globe",
 ] as const;
 
-function isSafeExternalOrInternalUrl(raw: string, allowInternal = false): boolean {
+function isSafeExternalOrInternalUrl(
+  raw: string,
+  allowInternal = false,
+): boolean {
   const clean = raw.trim();
   if (!clean || clean.length > 500) return false;
   if (allowInternal && clean.startsWith("/") && !clean.startsWith("//")) {
@@ -27,10 +31,20 @@ function isSafeExternalOrInternalUrl(raw: string, allowInternal = false): boolea
   }
 }
 
-export async function saveSocialLinkAction(
-  formData: FormData,
-): Promise<{ ok: boolean; error?: string }> {
-  await requireAdminAccess();
+export async function saveSocialLinkAction(formData: FormData): Promise<{
+  ok: boolean;
+  error?: string;
+  requiresLogin?: boolean;
+  link?: SocialLinkRow;
+}> {
+  const access = await verifyAdminAccess();
+  if (!access.authorized) {
+    return {
+      ok: false,
+      requiresLogin: true,
+      error: "غير مصرح لك بتعديل روابط السوشيال ميديا.",
+    };
+  }
 
   const id = String(formData.get("id") ?? "").trim();
   const platform = String(formData.get("platform") ?? "")
@@ -49,7 +63,7 @@ export async function saveSocialLinkAction(
   const activeRequested = formData.get("active") === "true";
 
   if (!labelAr || labelAr.length < 2) {
-    return { ok: false, error: "يرجى إدخال اسم المنصة." };
+    return { ok: false, error: "يرجى إدخال اسم المنصة بالعربية." };
   }
 
   if (urlRaw && !isSafeExternalOrInternalUrl(urlRaw, false)) {
@@ -59,13 +73,19 @@ export async function saveSocialLinkAction(
     };
   }
 
-  // Never allow activating a platform without a valid URL
+  if (activeRequested && !urlRaw) {
+    return {
+      ok: false,
+      error: "يرجى إضافة رابط صالح أولًا قبل تفعيل ظهور المنصة للزوار.",
+    };
+  }
+
   const finalActive = Boolean(activeRequested && urlRaw);
 
   const supabase = await createSupabaseServerClient();
 
   if (id) {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("social_links")
       .update({
         label_ar: labelAr,
@@ -75,45 +95,82 @@ export async function saveSocialLinkAction(
         active: finalActive,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", id);
+      .eq("id", id)
+      .select("*")
+      .single();
 
     if (error) {
-      return { ok: false, error: `تعذر تحديث المنصة: ${error.message}` };
+      return { ok: false, error: "تعذّر حفظ تعديلات المنصة. حاول مرة أخرى." };
     }
+
+    revalidatePath("/", "layout");
+    revalidatePath("/ar");
+    revalidatePath("/en");
+    revalidatePath("/admin/social");
+    return { ok: true, link: data as SocialLinkRow };
   } else {
     const slugPlatform = platform || `social-${Date.now().toString(36)}`;
-    const { error } = await supabase.from("social_links").insert({
-      platform: slugPlatform,
-      label_ar: labelAr,
-      label_en: labelEn,
-      icon_key: iconKey,
-      url: urlRaw || null,
-      active: finalActive,
-      sort_order: 10,
-    });
+    const { data, error } = await supabase
+      .from("social_links")
+      .insert({
+        platform: slugPlatform,
+        label_ar: labelAr,
+        label_en: labelEn,
+        icon_key: iconKey,
+        url: urlRaw || null,
+        active: finalActive,
+        sort_order: 10,
+      })
+      .select("*")
+      .single();
 
     if (error) {
-      return { ok: false, error: `تعذر إضافة المنصة: ${error.message}` };
+      return { ok: false, error: "تعذّر إضافة المنصة الجديدة. حاول مرة أخرى." };
     }
-  }
 
-  revalidatePath("/ar");
-  revalidatePath("/en");
-  revalidatePath("/admin/social");
-  return { ok: true };
+    revalidatePath("/", "layout");
+    revalidatePath("/ar");
+    revalidatePath("/en");
+    revalidatePath("/admin/social");
+    return { ok: true, link: data as SocialLinkRow };
+  }
 }
 
-export async function deleteSocialLinkAction(
-  formData: FormData,
-): Promise<{ ok: boolean; error?: string }> {
-  await requireAdminAccess();
+export async function deleteSocialLinkAction(formData: FormData): Promise<{
+  ok: boolean;
+  error?: string;
+  requiresLogin?: boolean;
+}> {
+  const access = await verifyAdminAccess();
+  if (!access.authorized) {
+    return {
+      ok: false,
+      requiresLogin: true,
+      error: "غير مصرح لك بحذف روابط السوشيال ميديا.",
+    };
+  }
 
   const id = String(formData.get("id") ?? "").trim();
-  if (!id) return { ok: false, error: "معرف غير صالح." };
+  if (!id) return { ok: false, error: "معرّف المنصة غير صالح." };
 
   const supabase = await createSupabaseServerClient();
+
+  // Protect primary WhatsApp platform from deletion server-side as well
+  const { data: existing } = await supabase
+    .from("social_links")
+    .select("platform")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (existing?.platform === "whatsapp") {
+    return {
+      ok: false,
+      error: "لا يمكن حذف رابط واتساب الأساسي؛ يمكنك تعديله أو إخفاؤه فقط.",
+    };
+  }
+
   const { error } = await supabase.from("social_links").delete().eq("id", id);
-  if (error) return { ok: false, error: "تعذر حذف المنصة." };
+  if (error) return { ok: false, error: "تعذّر حذف المنصة. حاول مرة أخرى." };
 
   revalidatePath("/ar");
   revalidatePath("/en");
@@ -127,8 +184,15 @@ export async function savePosterPopupSettingsAction(input: {
   buttonTextAr: string;
   buttonTextEn: string;
   buttonUrl: string;
-}): Promise<{ ok: boolean; error?: string }> {
-  await requireAdminAccess();
+}): Promise<{ ok: boolean; error?: string; requiresLogin?: boolean }> {
+  const access = await verifyAdminAccess();
+  if (!access.authorized) {
+    return {
+      ok: false,
+      requiresLogin: true,
+      error: "غير مصرح لك بتعديل إعدادات البوستر الترويجي.",
+    };
+  }
 
   const cleanImage = input.imageUrl?.trim() || null;
   const cleanButtonUrl = input.buttonUrl.trim() || "/ar/order";
@@ -139,7 +203,8 @@ export async function savePosterPopupSettingsAction(input: {
   if (!isSafeExternalOrInternalUrl(cleanButtonUrl, true)) {
     return {
       ok: false,
-      error: "رابط زر البوستر غير صالح (يجب أن يكون رابطاً داخلياً أو https://).",
+      error:
+        "رابط التوجيه غير صالح. استخدم رابطًا داخليًا مثل /ar/order أو رابطًا يبدأ بـ https://",
     };
   }
 
@@ -160,7 +225,7 @@ export async function savePosterPopupSettingsAction(input: {
   );
 
   if (error) {
-    return { ok: false, error: "تعذر حفظ إعدادات البوستر الترويجي." };
+    return { ok: false, error: "تعذّر حفظ إعدادات البوستر الترويجي." };
   }
 
   revalidatePath("/ar");
