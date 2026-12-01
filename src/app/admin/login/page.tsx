@@ -2,12 +2,22 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import arMessages from "@/messages/ar.json";
 import { verifyAdminAccess } from "@/lib/security/admin-auth";
+import { sanitizeAdminNextPath } from "@/lib/url";
 import { AdminLoginForm } from "@/features/admin/admin-login-form";
 
-export default async function AdminLoginPage() {
-  const access = await verifyAdminAccess();
+export default async function AdminLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const [{ next }, access] = await Promise.all([
+    searchParams,
+    verifyAdminAccess(),
+  ]);
+  const safeNext = sanitizeAdminNextPath(next);
+
   if (access.authorized) {
-    redirect("/admin");
+    redirect(safeNext);
   }
 
   const t = arMessages.adminLogin;
@@ -74,6 +84,7 @@ export default async function AdminLoginPage() {
 
           {/* Open, Frameless Login Form */}
           <AdminLoginForm
+            nextPath={safeNext}
             copy={{
               emailLabel: t.emailLabel,
               passwordLabel: t.passwordLabel,

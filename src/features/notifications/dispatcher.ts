@@ -3,10 +3,12 @@ import type { PushSubscription as WebPushSubscription } from "web-push";
 import { Resend } from "resend";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getServerEnv } from "@/lib/env";
+import { resolveCanonicalAppUrl } from "@/lib/url";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
   MAX_OUTBOX_ATTEMPTS,
   buildAdminOrderEmailPayload,
+  buildAdminTestEmailPayload,
   buildSafeWebPushPayload,
   computeNextRetryAt,
   isExpiredPushSubscriptionError,
@@ -97,7 +99,9 @@ export interface OutboxDispatcherDeps {
     subject: string;
     html: string;
     text: string;
+    idempotencyKey?: string;
   }) => Promise<void>;
+  isEmailEnabled?: () => Promise<boolean>;
   config: {
     appUrl: string;
     vapidPublicKey?: string;
@@ -128,6 +132,10 @@ function createSupabaseOutboxDeps(
 
       if (orderId) {
         query = query.eq("order_id", orderId);
+      } else {
+        // Avoid flooding the admin with ancient backlog rows (>48h old) during automated retries
+        const cutoffIso = new Date(Date.now() - 48 * 60 * 60_000).toISOString();
+        query = query.gte("created_at", cutoffIso);
       }
 
       if (!forceRetry) {
@@ -266,25 +274,41 @@ function createSupabaseOutboxDeps(
       });
     },
 
-    async sendEmail({ from, to, subject, html, text }) {
+    async sendEmail({ from, to, subject, html, text, idempotencyKey }) {
       if (!env.RESEND_API_KEY) {
         throw new Error("resend_not_configured");
       }
       const resend = new Resend(env.RESEND_API_KEY);
-      const { error } = await resend.emails.send({
-        from,
-        to,
-        subject,
-        html,
-        text,
-      });
+      const { error } = await resend.emails.send(
+        {
+          from,
+          to,
+          subject,
+          html,
+          text,
+        },
+        idempotencyKey ? { idempotencyKey } : undefined,
+      );
       if (error) {
         throw new Error(error.message || "resend_send_failed");
       }
     },
 
+    async isEmailEnabled() {
+      const { data } = await supabase
+        .from("site_settings")
+        .select("value")
+        .eq("key", "notification_preferences")
+        .maybeSingle();
+      if (!data?.value || typeof data.value !== "object") {
+        return true;
+      }
+      const val = data.value as Record<string, unknown>;
+      return val.emailEnabled !== false;
+    },
+
     config: {
-      appUrl: env.NEXT_PUBLIC_APP_URL,
+      appUrl: resolveCanonicalAppUrl(env.NEXT_PUBLIC_APP_URL),
       vapidPublicKey: env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
       vapidPrivateKey: env.VAPID_PRIVATE_KEY,
       vapidSubject: env.VAPID_SUBJECT,
@@ -408,6 +432,20 @@ export async function dispatchNotificationOutboxWithDeps(
           });
           summary.sent += 1;
         } else if (row.channel === "email") {
+          const emailAllowed = deps.isEmailEnabled
+            ? await deps.isEmailEnabled()
+            : true;
+          if (!emailAllowed) {
+            await deps.updateOutboxRow(row.id, {
+              status: "sent",
+              attempts: nextAttempts,
+              last_error: "email_disabled_by_admin",
+              sent_at: new Date().toISOString(),
+            });
+            summary.skipped += 1;
+            return;
+          }
+
           if (
             !deps.config.resendApiKey ||
             !deps.config.resendFromEmail ||
@@ -431,6 +469,7 @@ export async function dispatchNotificationOutboxWithDeps(
             subject: emailPayload.subject,
             html: emailPayload.html,
             text: emailPayload.text,
+            idempotencyKey: `raqeem-email-${row.event_key}`,
           });
 
           await deps.updateOutboxRow(row.id, {
@@ -445,12 +484,13 @@ export async function dispatchNotificationOutboxWithDeps(
         const errorMessage =
           err instanceof Error ? err.message.slice(0, 240) : "dispatch_failed";
         const isPermanent = nextAttempts >= MAX_OUTBOX_ATTEMPTS;
+        const jitter = (Math.random() - 0.5) * 0.3;
 
         await deps.updateOutboxRow(row.id, {
           status: isPermanent ? "failed" : "pending",
           attempts: nextAttempts,
           last_error: errorMessage,
-          next_retry_at: computeNextRetryAt(nextAttempts),
+          next_retry_at: computeNextRetryAt(nextAttempts, new Date(), jitter),
         });
 
         summary.failed += 1;
@@ -608,4 +648,53 @@ export async function sendAdminTestPush(
     expiredRemoved,
     error: delivered > 0 ? undefined : (lastError ?? "test_push_failed"),
   };
+}
+
+/**
+ * Sends a real test email through Resend using the exact same sender & canonical URL
+ * configuration as order notifications, without creating any fake order.
+ */
+export async function sendAdminTestEmail(): Promise<{
+  ok: boolean;
+  recipient: string | null;
+  error?: string;
+}> {
+  const env = getServerEnv();
+  const recipient = env.ADMIN_NOTIFICATION_EMAIL ?? env.ADMIN_ALLOWED_EMAIL ?? null;
+
+  if (!env.RESEND_API_KEY || !env.RESEND_FROM_EMAIL || !recipient) {
+    return {
+      ok: false,
+      recipient,
+      error: "resend_not_configured",
+    };
+  }
+
+  try {
+    const resend = new Resend(env.RESEND_API_KEY);
+    const payload = buildAdminTestEmailPayload(env.NEXT_PUBLIC_APP_URL);
+    const { error } = await resend.emails.send({
+      from: env.RESEND_FROM_EMAIL,
+      to: recipient,
+      subject: payload.subject,
+      html: payload.html,
+      text: payload.text,
+    });
+
+    if (error) {
+      return {
+        ok: false,
+        recipient,
+        error: error.message || "resend_send_failed",
+      };
+    }
+
+    return { ok: true, recipient };
+  } catch (err) {
+    return {
+      ok: false,
+      recipient,
+      error: err instanceof Error ? err.message : "resend_send_failed",
+    };
+  }
 }

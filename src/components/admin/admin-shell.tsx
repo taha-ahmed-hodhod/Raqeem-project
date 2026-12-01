@@ -120,6 +120,32 @@ export function AdminShell({
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isDesktop, setIsDesktop] = useState(false);
+  const [liveUnreadCount, setLiveUnreadCount] = useState(
+    unreadNotificationsCount,
+  );
+  const [prevPropUnread, setPrevPropUnread] = useState(
+    unreadNotificationsCount,
+  );
+  if (unreadNotificationsCount !== prevPropUnread) {
+    setPrevPropUnread(unreadNotificationsCount);
+    setLiveUnreadCount(unreadNotificationsCount);
+  }
+
+  useEffect(() => {
+    const handleNotifsUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ unreadCount?: number }>).detail;
+      if (typeof detail?.unreadCount === "number") {
+        setLiveUnreadCount(Math.max(0, detail.unreadCount));
+      }
+    };
+    window.addEventListener("raqeem:notifications-updated", handleNotifsUpdated);
+    return () => {
+      window.removeEventListener(
+        "raqeem:notifications-updated",
+        handleNotifsUpdated,
+      );
+    };
+  }, []);
 
   const notifContainerRef = useRef<HTMLDivElement>(null);
   const notifTriggerRef = useRef<HTMLButtonElement>(null);
@@ -219,13 +245,30 @@ export function AdminShell({
         {recentNotifications.map((notif) => {
           const isUnread = !notif.read_at;
           const href = notif.order_id
-            ? `/admin/orders/${notif.order_id}`
+            ? `/admin/orders/${notif.order_id}?notif=${encodeURIComponent(notif.id)}`
             : "/admin/notifications";
           return (
             <li key={notif.id}>
               <Link
                 href={href}
-                onClick={closeNotifPopup}
+                onClick={() => {
+                  closeNotifPopup();
+                  if (isUnread) {
+                    const nextUnread = Math.max(0, liveUnreadCount - 1);
+                    setLiveUnreadCount(nextUnread);
+                    window.dispatchEvent(
+                      new CustomEvent("raqeem:notifications-updated", {
+                        detail: { unreadCount: nextUnread, readId: notif.id },
+                      }),
+                    );
+                    void fetch("/api/admin/notifications/read", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ notificationId: notif.id }),
+                      keepalive: true,
+                    });
+                  }
+                }}
                 className={cn(
                   "flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-[#F6F0FF]",
                   isUnread && "bg-[#FAF6FF]",
@@ -315,7 +358,7 @@ export function AdminShell({
                 item.badgeKey === "newOrders"
                   ? newOrdersCount
                   : item.badgeKey === "unreadNotifs"
-                    ? unreadNotificationsCount
+                    ? liveUnreadCount
                     : 0;
 
               return (
@@ -465,9 +508,9 @@ export function AdminShell({
                 className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[#E8E1F2] bg-[#FAF7FF] text-[#43158C] transition-colors hover:bg-[#F3EAFF]"
               >
                 <Bell className="h-5 w-5" aria-hidden="true" />
-                {unreadNotificationsCount > 0 && (
+                {liveUnreadCount > 0 && (
                   <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#F65C96] px-1 text-[11px] font-extrabold text-white shadow-xs">
-                    {unreadNotificationsCount}
+                    {liveUnreadCount}
                   </span>
                 )}
               </button>
@@ -485,18 +528,24 @@ export function AdminShell({
                       <span className="text-sm font-extrabold text-[#241747]">
                         الإشعارات
                       </span>
-                      {unreadNotificationsCount > 0 && (
+                      {liveUnreadCount > 0 && (
                         <span className="rounded-full bg-[#F65C96] px-2 py-0.5 text-[11px] font-extrabold text-white">
-                          {unreadNotificationsCount}
+                          {liveUnreadCount}
                         </span>
                       )}
                     </div>
 
                     <div className="flex items-center gap-2">
-                      {unreadNotificationsCount > 0 && (
+                      {liveUnreadCount > 0 && (
                         <form
                           action={async (formData) => {
                             await markNotificationReadAction(formData);
+                            setLiveUnreadCount(0);
+                            window.dispatchEvent(
+                              new CustomEvent("raqeem:notifications-updated", {
+                                detail: { unreadCount: 0, markAll: true },
+                              }),
+                            );
                             closeNotifPopup();
                           }}
                         >
@@ -664,9 +713,9 @@ export function AdminShell({
                   <h2 className="text-base font-black text-[#241747]">
                     الإشعارات
                   </h2>
-                  {unreadNotificationsCount > 0 && (
+                  {liveUnreadCount > 0 && (
                     <span className="rounded-full bg-[#F65C96] px-2 py-0.5 text-xs font-extrabold text-white">
-                      {unreadNotificationsCount}
+                      {liveUnreadCount}
                     </span>
                   )}
                 </div>
@@ -681,11 +730,17 @@ export function AdminShell({
                 </button>
               </div>
 
-              {unreadNotificationsCount > 0 && (
+              {liveUnreadCount > 0 && (
                 <div className="flex shrink-0 justify-end border-b border-[#F3ECFC] bg-white px-4 py-2">
                   <form
                     action={async (formData) => {
                       await markNotificationReadAction(formData);
+                      setLiveUnreadCount(0);
+                      window.dispatchEvent(
+                        new CustomEvent("raqeem:notifications-updated", {
+                          detail: { unreadCount: 0, markAll: true },
+                        }),
+                      );
                       closeNotifPopup();
                     }}
                   >

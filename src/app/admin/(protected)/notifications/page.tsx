@@ -1,320 +1,230 @@
-import Link from "next/link";
-import {
-  Bell,
-  CheckCheck,
-  CheckCircle2,
-  ExternalLink,
-  Mail,
-  RefreshCw,
-  AlertCircle,
-} from "lucide-react";
 import { getPublicEnv } from "@/lib/env";
-import { getAdminCommercialAndCmsData } from "@/features/admin/queries";
-import { markNotificationReadAction } from "@/features/admin/actions";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getNotificationChannelsStatus } from "@/features/notifications/dispatcher";
-import { dispatchOutboxNowAction } from "@/features/notifications/actions";
-import { PushSubscriptionCard } from "@/features/notifications/push-subscription-card";
+import { NotificationsCenterClient } from "@/features/notifications/notifications-center-client";
+import type { EnrichedAdminNotification } from "@/app/api/admin/notifications/route";
 
-export default async function AdminNotificationsPage() {
-  const { notifications, outbox, pushSubscriptionsCount } =
-    await getAdminCommercialAndCmsData();
+export const dynamic = "force-dynamic";
+
+const ALLOWED_PAGE_SIZES = new Set([10, 20, 50]);
+
+function getRecentCutoffIso(): string {
+  return new Date(Date.now() - 24 * 60 * 60_000).toISOString();
+}
+
+export default async function AdminNotificationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    page?: string;
+    pageSize?: string;
+    filter?: string;
+    q?: string;
+  }>;
+}) {
+  const sp = await searchParams;
+  const rawPage = Number(sp.page ?? "1");
+  const rawPageSize = Number(sp.pageSize ?? "10");
+  const filter: "all" | "unread" | "read" =
+    sp.filter === "unread" || sp.filter === "read" ? sp.filter : "all";
+  const q = (sp.q ?? "").trim();
+
+  const pageSize = ALLOWED_PAGE_SIZES.has(rawPageSize) ? rawPageSize : 10;
+  const requestedPage = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+
+  const supabase = await createSupabaseServerClient();
   const channels = getNotificationChannelsStatus();
   const publicEnv = getPublicEnv();
-  const unreadCount = notifications.filter((n) => !n.read_at).length;
-  const pendingOutboxCount = outbox.filter(
-    (item) => item.status === "pending" || item.status === "failed",
-  ).length;
 
-  async function handleMarkRead(formData: FormData) {
-    "use server";
-    await markNotificationReadAction(formData);
+  let matchedOrderIds: string[] = [];
+  if (q.length > 0) {
+    const safeQ = q.replace(/[%_,()]/g, "").trim();
+    if (safeQ.length > 0) {
+      const { data: matchedOrders } = await supabase
+        .from("orders")
+        .select("id")
+        .or(`reference.ilike.%${safeQ}%,customer_name.ilike.%${safeQ}%`)
+        .limit(100);
+      matchedOrderIds = (matchedOrders ?? []).map((o) => String(o.id));
+    }
   }
 
-  async function handleDispatchOutbox() {
-    "use server";
-    await dispatchOutboxNowAction();
+  const buildFilteredQuery = (headOnly: boolean) => {
+    let query = supabase
+      .from("admin_notifications")
+      .select("id, order_id, type, title_ar, title_en, read_at, created_at", {
+        count: "exact",
+        head: headOnly,
+      });
+
+    if (filter === "unread") {
+      query = query.is("read_at", null);
+    } else if (filter === "read") {
+      query = query.not("read_at", "is", null);
+    }
+
+    if (q.length > 0) {
+      const safeQ = q.replace(/[%_,()]/g, "").trim();
+      if (safeQ.length > 0) {
+        const parts = [`title_ar.ilike.%${safeQ}%`, `title_en.ilike.%${safeQ}%`];
+        if (matchedOrderIds.length > 0) {
+          parts.push(`order_id.in.(${matchedOrderIds.join(",")})`);
+        }
+        query = query.or(parts.join(","));
+      }
+    }
+
+    return query;
+  };
+
+  const recentCutoffIso = getRecentCutoffIso();
+
+  const [countRes, unreadRes, subsRes, prefsRes, recentFailRes] =
+    await Promise.all([
+      buildFilteredQuery(true),
+      supabase
+        .from("admin_notifications")
+        .select("id", { count: "exact", head: true })
+        .is("read_at", null),
+      supabase
+        .from("push_subscriptions")
+        .select("endpoint", { count: "exact", head: true }),
+      supabase
+        .from("site_settings")
+        .select("value")
+        .eq("key", "notification_preferences")
+        .maybeSingle(),
+      supabase
+        .from("notification_outbox")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "failed")
+        .gte("created_at", recentCutoffIso),
+    ]);
+
+  const totalCount = countRes.count ?? 0;
+  const unreadCount = unreadRes.count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const safePage = Math.min(requestedPage, totalPages);
+  const from = (safePage - 1) * pageSize;
+  const to = from + pageSize - 1;
+
+  const { data: rows } = await buildFilteredQuery(false)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(from, to);
+
+  const rawItems = rows ?? [];
+  const orderIds = Array.from(
+    new Set(
+      rawItems
+        .map((r) => r.order_id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0),
+    ),
+  );
+
+  const orderMap = new Map<
+    string,
+    { reference: string | null; customer_name: string | null }
+  >();
+  if (orderIds.length > 0) {
+    const { data: ordersData } = await supabase
+      .from("orders")
+      .select("id, reference, customer_name")
+      .in("id", orderIds);
+
+    for (const o of ordersData ?? []) {
+      orderMap.set(String(o.id), {
+        reference: o.reference ?? null,
+        customer_name: o.customer_name ?? null,
+      });
+    }
   }
+
+  const initialItems: EnrichedAdminNotification[] = rawItems.map((r) => {
+    const linked = r.order_id ? orderMap.get(String(r.order_id)) : undefined;
+    return {
+      id: String(r.id),
+      order_id: r.order_id ? String(r.order_id) : null,
+      type: String(r.type ?? "new_order"),
+      title_ar: String(r.title_ar ?? "طلب كتاب جديد"),
+      body_ar: null,
+      read_at: r.read_at ? String(r.read_at) : null,
+      created_at: String(r.created_at),
+      order_reference: linked?.reference ?? null,
+      customer_name: linked?.customer_name ?? null,
+    };
+  });
+
+  const prefVal = (prefsRes.data?.value ?? {}) as Record<string, unknown>;
+  const initialEmailEnabled = prefVal.emailEnabled !== false;
+  const hasRecentDeliveryIssue = (recentFailRes.count ?? 0) > 0;
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold text-foreground">
-            إشعارات الطلبات للأدمن ({unreadCount} غير مقروء)
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            تنبيهات تلقائية موجهة للأدمن فقط فور حفظ أي طلب جديد من العميل:
-            بريد إلكتروني بالتفاصيل الكاملة + إشعار فوري للموبايل (Web Push)
-            بدون بيانات شخصية على شاشة القفل.
-          </p>
-        </div>
+    <div className="mx-auto flex max-w-[1160px] flex-col gap-6 pb-8">
+      {/* Decorative Lavender Page Header */}
+      <header className="relative overflow-hidden rounded-[28px] border border-[#E8E1F2] bg-gradient-to-b from-[#EFE5FF] via-[#F5EEFF] to-[#FAF7FF] px-5 py-6 shadow-[0_6px_24px_rgba(99,36,197,0.05)] sm:px-8 sm:py-7">
+        {/* Soft Paper Clouds */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-4 -right-6 h-16 w-40 rounded-full bg-white/75 blur-[1px]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-4 -left-6 h-16 w-40 rounded-full bg-white/75 blur-[1px]"
+        />
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {pendingOutboxCount > 0 && (
-            <form action={handleDispatchOutbox}>
-              <button
-                type="submit"
-                className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl border border-primary-500/30 bg-primary-50 px-4 py-2 text-xs font-extrabold text-primary-700 hover:bg-primary-100"
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1.5 text-start">
+            <div className="inline-flex items-center gap-2">
+              <h1 className="text-2xl font-black tracking-tight text-[#241747] sm:text-[28px]">
+                الإشعارات والتنبيهات
+              </h1>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 28 28"
+                className="h-6 w-6 shrink-0 text-[#FFC928]"
+                fill="currentColor"
               >
-                <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                <span>إعادة محاولة القناة الفاشلة ({pendingOutboxCount})</span>
-              </button>
-            </form>
-          )}
+                <path d="M5 12.5c3.5-1.2 7.2-1.8 11-1.9 1.2 0 1.3 1.9.1 2-3.5.3-7 .9-10.3 2-1.2.4-2-1.7-.8-2.1Z" />
+                <path d="M10.2 5.2c1.4 2.4 2.6 5 3.4 7.7.4 1.1-1.4 1.8-1.8.6-.8-2.5-1.9-4.9-3.2-7.2-.6-1.1 1-2.1 1.6-1.1Z" />
+                <path d="M9.6 18.8c3.1-.3 6.2-.1 9.3.5 1.2.2.8 2.1-.4 1.9-2.9-.5-5.8-.7-8.7-.4-1.2.1-1.4-1.9-.2-2Z" />
+              </svg>
+            </div>
+            <p className="max-w-xl text-xs leading-relaxed font-semibold text-[#625B75] sm:text-sm">
+              تابع الطلبات الجديدة واستقبل إشعاراتك على أجهزتك وعبر البريد
+              الإلكتروني.
+            </p>
+          </div>
 
-          {unreadCount > 0 && (
-            <form action={handleMarkRead}>
-              <input type="hidden" name="notificationId" value="all" />
-              <button
-                type="submit"
-                className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl bg-primary-500 px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-primary-600"
-              >
-                <CheckCheck className="h-4 w-4" aria-hidden="true" />
-                <span>تحديد الكل كمقروء</span>
-              </button>
-            </form>
-          )}
+          {/* Purple Laptop & Phone with Yellow Bells Illustration */}
+          <div className="hidden shrink-0 sm:block">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/notifications/header-devices-bell.png"
+              alt=""
+              aria-hidden="true"
+              className="h-20 w-auto object-contain drop-shadow-[0_6px_14px_rgba(99,36,197,0.14)]"
+            />
+          </div>
         </div>
       </header>
 
-      {/* Channel Health Overview */}
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 shadow-2xs">
-          <CheckCircle2
-            className="h-5 w-5 shrink-0 text-success"
-            aria-hidden="true"
-          />
-          <div className="flex flex-col">
-            <span className="text-xs font-extrabold text-foreground">
-              إشعارات اللوحة (In-App DB)
-            </span>
-            <span className="text-[11px] font-semibold text-success">
-              مفعلة وتعمل دائماً مع كل طلب جديد
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 shadow-2xs">
-          {channels.vapidConfigured ? (
-            <CheckCircle2
-              className="h-5 w-5 shrink-0 text-success"
-              aria-hidden="true"
-            />
-          ) : (
-            <AlertCircle
-              className="h-5 w-5 shrink-0 text-warning"
-              aria-hidden="true"
-            />
-          )}
-          <div className="flex flex-col">
-            <span className="text-xs font-extrabold text-foreground">
-              إشعارات المتصفح (VAPID Web Push)
-            </span>
-            <span
-              className={`text-[11px] font-semibold ${channels.vapidConfigured ? "text-success" : "text-warning"
-                }`}
-            >
-              {channels.vapidConfigured
-                ? `جاهز (${pushSubscriptionsCount} جهاز مشترك)`
-                : "بانتظار مفاتيح VAPID في البيئة"}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 shadow-2xs">
-          {channels.resendConfigured ? (
-            <CheckCircle2
-              className="h-5 w-5 shrink-0 text-success"
-              aria-hidden="true"
-            />
-          ) : (
-            <AlertCircle
-              className="h-5 w-5 shrink-0 text-warning"
-              aria-hidden="true"
-            />
-          )}
-          <div className="flex flex-col">
-            <span className="text-xs font-extrabold text-foreground">
-              البريد الإلكتروني (Resend)
-            </span>
-            <span
-              className={`text-[11px] font-semibold ${channels.resendConfigured ? "text-success" : "text-warning"
-                }`}
-            >
-              {channels.resendConfigured
-                ? `مفعل (${channels.adminNotificationEmail})`
-                : "بانتظار RESEND_API_KEY في البيئة"}
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* Opt-In Browser Web Push Subscription Management */}
-      <PushSubscriptionCard
+      <NotificationsCenterClient
+        initialItems={initialItems}
+        initialTotalCount={totalCount}
+        initialUnreadCount={unreadCount}
+        initialPage={safePage}
+        initialPageSize={pageSize}
+        initialFilter={filter}
+        initialQuery={q}
         vapidPublicKey={publicEnv.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null}
-        vapidServerConfigured={channels.vapidConfigured}
-        savedDevicesCount={pushSubscriptionsCount}
+        vapidConfigured={channels.vapidConfigured}
+        emailConfigured={channels.resendConfigured}
+        initialEmailEnabled={initialEmailEnabled}
+        adminEmail={channels.adminNotificationEmail}
+        initialDevicesCount={subsRes.count ?? 0}
+        hasRecentDeliveryIssue={hasRecentDeliveryIssue}
       />
-
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* In-App Notifications Feed */}
-        <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-6 shadow-2xs lg:col-span-7">
-          <div className="flex items-center gap-2 border-b border-border/70 pb-3">
-            <Bell className="h-5 w-5 text-primary-500" aria-hidden="true" />
-            <h2 className="text-lg font-extrabold text-foreground">
-              إشعارات لوحة التحكم ({notifications.length})
-            </h2>
-          </div>
-
-          {notifications.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              لا توجد إشعارات مسجلة حتى الآن.
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {notifications.map((notif) => {
-                const isUnread = !notif.read_at;
-                return (
-                  <li
-                    key={notif.id}
-                    className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${isUnread
-                        ? "border-primary-500/40 bg-primary-50/50"
-                        : "border-border bg-background"
-                      }`}
-                  >
-                    <div className="flex flex-col gap-1">
-                      <div className="flex items-center gap-2">
-                        {isUnread && (
-                          <span className="h-2.5 w-2.5 rounded-full bg-secondary-pink" />
-                        )}
-                        <span className="text-sm font-extrabold text-foreground">
-                          {notif.title_ar}
-                        </span>
-                      </div>
-                      <span className="text-xs text-muted-foreground">
-                        {new Date(notif.created_at).toLocaleString("ar-EG")}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {notif.order_id && (
-                        <Link
-                          href={`/admin/orders/${notif.order_id}`}
-                          className="inline-flex h-8 items-center gap-1 rounded-lg bg-primary-500 px-3 text-xs font-bold text-white hover:bg-primary-600"
-                        >
-                          <span>فتح الطلب</span>
-                          <ExternalLink
-                            className="h-3.5 w-3.5"
-                            aria-hidden="true"
-                          />
-                        </Link>
-                      )}
-
-                      {isUnread && (
-                        <form action={handleMarkRead}>
-                          <input
-                            type="hidden"
-                            name="notificationId"
-                            value={notif.id}
-                          />
-                          <button
-                            type="submit"
-                            className="h-8 cursor-pointer rounded-lg border border-border bg-surface px-2.5 text-xs font-bold text-muted-foreground hover:text-foreground"
-                          >
-                            كمقروء
-                          </button>
-                        </form>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-
-        {/* Outbox Queue Status */}
-        <aside className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-6 shadow-2xs lg:col-span-5">
-          <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-3">
-            <div className="flex items-center gap-2">
-              <Mail className="h-5 w-5 text-primary-500" aria-hidden="true" />
-              <h2 className="text-lg font-extrabold text-foreground">
-                سجل الإرسال التلقائي للأدمن
-              </h2>
-            </div>
-
-            {pendingOutboxCount > 0 && (
-              <form action={handleDispatchOutbox}>
-                <button
-                  type="submit"
-                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-[11px] font-bold text-foreground hover:bg-primary-50"
-                >
-                  <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                  <span>إعادة محاولة الفاشل</span>
-                </button>
-              </form>
-            )}
-          </div>
-
-          {outbox.length === 0 ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">
-              لا توجد مهام في طابور الإرسال حالياً.
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-2.5 text-xs">
-              {outbox.slice(0, 20).map((item) => (
-                <li
-                  key={item.id}
-                  className="flex flex-col gap-1.5 rounded-xl border border-border bg-background p-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-foreground">
-                      {item.channel === "web_push"
-                        ? "إشعار متصفح (Web Push)"
-                        : "بريد إلكتروني (Resend Email)"}
-                    </span>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 font-bold ${item.status === "sent"
-                          ? "bg-success/10 text-success"
-                          : item.status === "failed"
-                            ? "bg-error/10 text-error"
-                            : "bg-accent-yellow-50 text-warning"
-                        }`}
-                    >
-                      {item.status}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span className="font-mono">محاولات: {item.attempts}</span>
-                    {item.sent_at ? (
-                      <span>
-                        أُرسل:{" "}
-                        {new Date(item.sent_at).toLocaleTimeString("ar-EG")}
-                      </span>
-                    ) : (
-                      <span>
-                        تاريخ:{" "}
-                        {new Date(item.created_at).toLocaleTimeString("ar-EG")}
-                      </span>
-                    )}
-                  </div>
-
-                  {item.last_error && (
-                    <p
-                      dir="ltr"
-                      className="truncate rounded-lg bg-error/5 px-2 py-1 font-mono text-[10px] text-error"
-                      title={item.last_error}
-                    >
-                      {item.last_error}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </aside>
-      </div>
     </div>
   );
 }

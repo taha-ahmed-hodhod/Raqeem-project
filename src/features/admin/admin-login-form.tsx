@@ -38,11 +38,13 @@ const DEFAULT_AR_COPY: AdminLoginCopy = {
 interface AdminLoginFormProps {
   customSignInHandler?: typeof adminSignInAction;
   copy?: AdminLoginCopy;
+  nextPath?: string;
 }
 
 export function AdminLoginForm({
   customSignInHandler,
   copy = DEFAULT_AR_COPY,
+  nextPath = "/admin",
 }: AdminLoginFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -72,7 +74,14 @@ export function AdminLoginForm({
         return;
       }
 
-      router.replace("/admin");
+      const target =
+        nextPath &&
+        nextPath.startsWith("/admin") &&
+        !nextPath.startsWith("//") &&
+        !nextPath.startsWith("/admin/login")
+          ? nextPath
+          : "/admin";
+      router.replace(target);
       router.refresh();
     } catch {
       setErrorMsg(copy.networkError);

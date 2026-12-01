@@ -13,6 +13,8 @@
  *    (linking only to the login-protected /admin/orders/[id] page).
  */
 
+import { buildAdminOrderUrl, resolveCanonicalAppUrl } from "@/lib/url";
+
 export const MAX_OUTBOX_ATTEMPTS = 5;
 
 export interface SafeOrderNotificationInput {
@@ -132,16 +134,12 @@ export function buildSafeWebPushPayload(
  */
 export function buildAdminOrderEmailPayload(
   details: AdminEmailOrderDetails,
-  appBaseUrl: string,
+  appBaseUrl?: string,
 ): AdminEmailPayload {
   const ref = sanitizeReference(details.reference);
-  const safeId = sanitizeOrderId(details.orderId);
-  const normalizedBase = appBaseUrl.replace(/\/+$/, "");
-  const adminOrderUrl = safeId
-    ? `${normalizedBase}/admin/orders/${safeId}`
-    : `${normalizedBase}/admin/orders`;
+  const adminOrderUrl = buildAdminOrderUrl(details.orderId, appBaseUrl);
 
-  const subject = `طلب جديد في رقيم — ${ref}`;
+  const subject = `طلب كتاب جديد في رقيم — ${ref}`;
   const formattedTime = formatCairoTimestamp(details.createdAt);
 
   const hasShippingFee =
@@ -320,7 +318,7 @@ export function buildAdminOrderEmailPayload(
     }
 
       <a href="${adminOrderUrl}" style="display:inline-block;background:#6324C5;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:14px;padding:13px 24px;border-radius:12px;">
-        فتح تفاصيل الطلب وصور الأطفال في لوحة التحكم
+        عرض تفاصيل الطلب
       </a>
     </div>
   </body>
@@ -335,17 +333,71 @@ export function buildAdminOrderEmailPayload(
 }
 
 /**
- * Exponential backoff schedule for outbox retries:
- * attempt 1 -> +1m, 2 -> +5m, 3 -> +15m, 4 -> +60m, 5+ -> +180m
+ * Builds a clean Arabic test email sent through the real Resend pipeline
+ * without creating any fake order in the database.
  */
-export function computeNextRetryAt(attempts: number, now = new Date()): string {
+export function buildAdminTestEmailPayload(appBaseUrl?: string): {
+  subject: string;
+  html: string;
+  text: string;
+  dashboardUrl: string;
+} {
+  const base = resolveCanonicalAppUrl(appBaseUrl);
+  const dashboardUrl = new URL("/admin/notifications", base).toString();
+  const formattedTime = formatCairoTimestamp(new Date().toISOString());
+
+  const subject = "رقيم — رسالة اختبار لخدمة إشعارات البريد الإلكتروني";
+  const text = [
+    "مرحبًا بك في لوحة تحكم رقيم،",
+    "هذه رسالة تجريبية للتأكد من جاهزية خدمة إشعارات البريد الإلكتروني عند وصول الطلبات الجديدة.",
+    `وقت الإرسال: ${formattedTime}`,
+    `فتح مركز الإشعارات: ${dashboardUrl}`,
+  ].join("\n\n");
+
+  const html = `<!doctype html>
+<html lang="ar" dir="rtl">
+  <body style="margin:0;padding:24px;background-color:#F8F5FF;font-family:Tahoma,Arial,sans-serif;color:#241747;">
+    <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #E8E1F2;border-radius:20px;padding:28px;">
+      <div style="display:inline-block;background:#F3EAFF;color:#6324C5;font-weight:700;font-size:12px;padding:6px 14px;border-radius:999px;margin-bottom:14px;">
+        رقيم | رسالة تجريبية
+      </div>
+      <h1 style="margin:0 0 8px;font-size:20px;color:#241747;">
+        خدمة إشعارات البريد الإلكتروني تعمل بنجاح
+      </h1>
+      <p style="margin:0 0 18px;font-size:13px;line-height:1.7;color:#625B75;">
+        تم إرسال هذه الرسالة التجريبية عبر مسار الإرسال الفعلي للتأكد من وصول تنبيهات الطلبات الجديدة إلى بريدك الإلكتروني.
+      </p>
+      <p style="margin:0 0 20px;font-size:12px;color:#625B75;">
+        وقت الإرسال: ${escapeHtml(formattedTime)}
+      </p>
+      <a href="${dashboardUrl}" style="display:inline-block;background:#6324C5;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:14px;padding:12px 22px;border-radius:12px;">
+        فتح مركز الإشعارات في رقيم
+      </a>
+    </div>
+  </body>
+</html>`;
+
+  return { subject, html, text, dashboardUrl };
+}
+
+/**
+ * Exponential backoff schedule with bounded jitter (±15%) for outbox retries:
+ * attempt 1 -> ~1m, 2 -> ~5m, 3 -> ~15m, 4 -> ~60m, 5+ -> ~180m
+ */
+export function computeNextRetryAt(
+  attempts: number,
+  now = new Date(),
+  jitterRatio = 0,
+): string {
   const backoffMinutes = [1, 5, 15, 60, 180];
   const index = Math.min(
     Math.max(0, attempts - 1),
     backoffMinutes.length - 1,
   );
-  const minutes = backoffMinutes[index] ?? 60;
-  return new Date(now.getTime() + minutes * 60_000).toISOString();
+  const baseMs = (backoffMinutes[index] ?? 60) * 60_000;
+  const clampedJitter = Math.max(-0.15, Math.min(0.15, jitterRatio));
+  const finalMs = Math.round(baseMs * (1 + clampedJitter));
+  return new Date(now.getTime() + finalMs).toISOString();
 }
 
 /**

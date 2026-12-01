@@ -1,26 +1,38 @@
 /**
- * Raqeem | رقيم — Admin-Only PWA & Web Push Service Worker
+ * Raqeem | رقيم — Admin PWA & Web Push Service Worker (v2)
  *
- * Security & Privacy Rules:
- * - Registered ONLY on /admin routes (scope: /admin) so the PWA is installable
- *   from the Admin Dashboard ONLY, never on public visitor pages.
- * - Network-only pass-through fetch handler: never caches private admin HTML,
- *   orders, or signed child photos in offline CacheStorage.
- * - Never displays child photos, child names, phone numbers, or addresses in push previews.
- * - Clicking a notification focuses or opens the protected /admin/orders/[id] route.
+ * Security & Caching Rules:
+ * - Network-only pass-through fetch handler: NEVER caches private admin HTML,
+ *   orders, notifications, API responses, or signed child photos.
+ * - Cleans up any legacy caches on activate while keeping existing push subscriptions intact.
+ * - Lock-screen safe push previews (zero customer/child PII).
+ * - Handles `push`, `notificationclick`, and `pushsubscriptionchange` with `event.waitUntil()`.
  */
+
+const SW_VERSION = "raqeem-sw-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== SW_VERSION && key.startsWith("raqeem-"))
+            .map((key) => caches.delete(key)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  );
 });
 
-// Network-only pass-through: satisfies PWA installability without caching sensitive admin PII
+// Network-only pass-through: satisfies PWA installability without ever serving stale admin data
 self.addEventListener("fetch", () => {
-  // Let the browser perform normal network requests with session cookies intact.
+  // Browser handles requests directly with fresh session cookies and server headers.
 });
 
 self.addEventListener("push", (event) => {
@@ -45,7 +57,9 @@ self.addEventListener("push", (event) => {
               ? parsed.body.trim()
               : payload.body,
           url:
-            typeof parsed.url === "string" && parsed.url.startsWith("/admin")
+            typeof parsed.url === "string" &&
+            parsed.url.startsWith("/admin") &&
+            !parsed.url.startsWith("//")
               ? parsed.url
               : "/admin/orders",
           tag:
@@ -88,8 +102,11 @@ self.addEventListener("notificationclick", (event) => {
       ? event.notification.data.url
       : "/admin/orders";
 
-  // Restrict click navigation to safe internal admin routes only
-  const targetPath = rawUrl.startsWith("/admin") ? rawUrl : "/admin/orders";
+  // Restrict click navigation strictly to internal /admin paths on the current official origin
+  const targetPath =
+    rawUrl.startsWith("/admin") && !rawUrl.startsWith("//")
+      ? rawUrl
+      : "/admin/orders";
   const targetUrl = new URL(targetPath, self.location.origin).href;
 
   event.waitUntil(
@@ -112,6 +129,41 @@ self.addEventListener("notificationclick", (event) => {
           }
         }
         return self.clients.openWindow(targetUrl);
+      }),
+  );
+});
+
+// Automatically resubscribe if the browser rotates the push endpoint in the background
+self.addEventListener("pushsubscriptionchange", (event) => {
+  const oldSub = event.oldSubscription;
+  const appServerKey = oldSub && oldSub.options ? oldSub.options.applicationServerKey : null;
+  if (!appServerKey) return;
+
+  event.waitUntil(
+    self.registration.pushManager
+      .subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: appServerKey,
+      })
+      .then((newSub) => {
+        const json = newSub.toJSON();
+        if (!json.endpoint || !json.keys) return;
+        return fetch("/api/admin/notifications/subscription", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            endpoint: json.endpoint,
+            expirationTime: json.expirationTime ?? null,
+            keys: json.keys,
+            oldEndpoint: oldSub ? oldSub.endpoint : undefined,
+          }),
+        }).catch(() => {
+          // Will resync automatically on next dashboard open
+        });
+      })
+      .catch(() => {
+        // Ignore if permission was revoked
       }),
   );
 });

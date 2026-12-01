@@ -6,9 +6,15 @@ import { routing } from "@/lib/i18n/routing";
 const intlProxy = createMiddleware(routing);
 
 async function refreshAdminSupabaseSession(request: NextRequest) {
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set(
+    "x-admin-pathname",
+    `${request.nextUrl.pathname}${request.nextUrl.search}`,
+  );
+
   let response = NextResponse.next({
     request: {
-      headers: request.headers,
+      headers: requestHeaders,
     },
   });
 
