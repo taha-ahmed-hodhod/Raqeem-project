@@ -1,183 +1,150 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { useLocale } from "next-intl";
-import { Gift, Sparkles, Truck } from "lucide-react";
-import type { Locale } from "@/lib/i18n/routing";
+import { useCallback, useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-const SPEED_PX_PER_SEC = 22;
-
-interface AnnouncementBarProps {
+export interface AnnouncementBarProps {
+  initialEnabled?: boolean;
   customTextAr?: string | null;
   customTextEn?: string | null;
 }
 
+interface AnnouncementState {
+  enabled: boolean;
+  ar: string | null;
+  en: string | null;
+}
+
+/**
+ * Top public announcement bar.
+ * - Renders ONLY the exact text saved by the admin (zero static/hardcoded icons or auto-splitting).
+ * - Preserves any emojis the admin explicitly typed and shows zero emojis if none were typed.
+ * - Subscribes to Supabase Realtime + browser online/visibility events so toggling visibility
+ *   or saving new text in `/admin/content` updates open visitor tabs smoothly without reload.
+ */
 export function AnnouncementBar({
+  initialEnabled = true,
   customTextAr,
   customTextEn,
-}: AnnouncementBarProps = {}) {
-  const locale = useLocale() as Locale;
+}: AnnouncementBarProps) {
+  const t = useTranslations("announcement");
+  const locale = useLocale();
   const isAr = locale === "ar";
 
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const itemRef = useRef<HTMLDivElement | null>(null);
-
-  const rawCustom = isAr ? customTextAr?.trim() : customTextEn?.trim();
-
-  // If admin entered two parts separated by "|", render both with Gift & Truck icons;
-  // if admin entered a single custom announcement, render that single message cleanly.
-  const customParts = rawCustom
-    ? rawCustom
-        .split("|")
-        .map((p) => p.trim())
-        .filter(Boolean)
-    : [];
-
-  const isSingleCustom = customParts.length === 1;
-  const firstMsg =
-    customParts[0] ??
-    (isAr
-      ? "كتاب تلوين مخصوص لطفلك"
-      : "Personalized coloring book for your child");
-  const secondMsg =
-    customParts.length >= 2
-      ? customParts[1]
-      : isSingleCustom
-        ? null
-        : isAr
-          ? "توصيل لكل محافظات مصر"
-          : "Delivery across all of Egypt";
-
-  const [tickerMetrics, setTickerMetrics] = useState<{
-    startPx: number;
-    endPx: number;
-    durationSec: number;
-  }>({
-    startPx: 420,
-    endPx: -420,
-    durationSec: 38,
+  const [state, setState] = useState<AnnouncementState>({
+    enabled: initialEnabled,
+    ar: customTextAr ?? null,
+    en: customTextEn ?? null,
   });
 
-  useEffect(() => {
-    const containerEl = containerRef.current;
-    const itemEl = itemRef.current;
-    if (!containerEl || !itemEl) return;
+  // Sync if SSR props update (e.g., via Next.js router.refresh)
+  const [prevPropsKey, setPrevPropsKey] = useState(
+    `${initialEnabled}|${customTextAr ?? ""}|${customTextEn ?? ""}`,
+  );
+  const nextPropsKey = `${initialEnabled}|${customTextAr ?? ""}|${customTextEn ?? ""}`;
+  if (nextPropsKey !== prevPropsKey) {
+    setPrevPropsKey(nextPropsKey);
+    setState({
+      enabled: initialEnabled,
+      ar: customTextAr ?? null,
+      en: customTextEn ?? null,
+    });
+  }
 
-    const updateMetrics = () => {
-      const containerWidth = containerEl.getBoundingClientRect().width;
-      const itemWidth = itemEl.getBoundingClientRect().width;
-      if (containerWidth > 0 && itemWidth > 0) {
-        const totalDistance = containerWidth + itemWidth;
-        const durationSec = Number(
-          Math.max(10, totalDistance / SPEED_PX_PER_SEC).toFixed(2),
-        );
-        setTickerMetrics({
-          startPx: Math.ceil(containerWidth),
-          endPx: -Math.ceil(itemWidth),
-          durationSec,
+  const fetchLatestAnnouncement = useCallback(async () => {
+    try {
+      const res = await fetch("/api/public/announcement", {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as Partial<AnnouncementState>;
+      if (typeof data.enabled === "boolean") {
+        setState({
+          enabled: data.enabled,
+          ar: typeof data.ar === "string" ? data.ar : null,
+          en: typeof data.en === "string" ? data.en : null,
         });
+      }
+    } catch {
+      // Network offline or transient error — keep last known good state
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const syncIfActive = () => {
+      if (active) {
+        void fetchLatestAnnouncement();
       }
     };
 
-    updateMetrics();
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        syncIfActive();
+      }
+    };
 
-    if (typeof ResizeObserver !== "undefined") {
-      const observer = new ResizeObserver(updateMetrics);
-      observer.observe(containerEl);
-      observer.observe(itemEl);
-      return () => observer.disconnect();
+    window.addEventListener("online", syncIfActive);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    let cleanupRealtime: (() => void) | null = null;
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const channel = supabase
+        .channel("raqeem-announcement-bar-live")
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "site_settings",
+          },
+          () => {
+            syncIfActive();
+          },
+        )
+        .subscribe();
+
+      cleanupRealtime = () => {
+        supabase.removeChannel(channel);
+      };
+    } catch {
+      // Realtime unavailable in test/offline environment
     }
-  }, [isAr, firstMsg, secondMsg]);
 
-  const tickerStyle = {
-    "--raqeem-ticker-start": `${tickerMetrics.startPx}px`,
-    "--raqeem-ticker-end": `${tickerMetrics.endPx}px`,
-    animationDuration: `${tickerMetrics.durationSec}s`,
-  } as CSSProperties;
+    return () => {
+      active = false;
+      window.removeEventListener("online", syncIfActive);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      cleanupRealtime?.();
+    };
+  }, [fetchLatestAnnouncement]);
+
+  const rawText = isAr ? state.ar : state.en;
+  const fallbackText = t("text");
+  const displayText = (rawText && rawText.trim().length > 0 ? rawText.trim() : fallbackText).trim();
+  const isVisible = state.enabled && displayText.length > 0;
 
   return (
     <div
-      ref={containerRef}
       role="region"
-      aria-label={isAr ? "إعلانات رقيم" : "Raqeem announcements"}
-      className="relative flex h-9 w-full max-w-full items-center overflow-hidden bg-[#4B149E] text-white select-none"
+      aria-label={isAr ? "شريط الإعلان" : "Announcement bar"}
+      aria-hidden={!isVisible}
+      data-announcement-visible={isVisible ? "true" : "false"}
+      className={`w-full overflow-hidden bg-gradient-to-l from-[#6324C5] via-[#6D28D9] to-[#4F1D9E] text-white transition-[max-height,opacity] duration-300 ease-out motion-reduce:transition-none ${
+        isVisible
+          ? "max-h-24 opacity-100"
+          : "pointer-events-none max-h-0 opacity-0"
+      }`}
     >
-      {/* Single non-repeating message gliding smoothly Right -> Left at ~22px/s */}
-      <div
-        dir="ltr"
-        className="flex w-full items-center overflow-hidden motion-reduce:hidden"
-      >
-        <div
-          ref={itemRef}
+      <div className="mx-auto flex min-h-9 max-w-[1200px] items-center justify-center px-3 py-1.5 text-center sm:px-6">
+        <p
           dir={isAr ? "rtl" : "ltr"}
-          className="raqeem-marquee-single items-center gap-4 px-2 sm:gap-6"
-          style={tickerStyle}
+          className="text-[12px] font-bold leading-snug text-white/95 sm:text-[13px]"
         >
-          <span className="inline-flex items-center gap-2 whitespace-nowrap text-[15px] leading-none font-bold text-white sm:text-[14px]">
-            {isSingleCustom ? (
-              <Sparkles
-                className="h-4 w-4 shrink-0 text-[#FFC928]"
-                aria-hidden="true"
-              />
-            ) : (
-              <Gift
-                className="h-4 w-4 shrink-0 text-[#FFC928]"
-                aria-hidden="true"
-              />
-            )}
-            <span>{firstMsg}</span>
-          </span>
-
-          {secondMsg && (
-            <>
-              <span
-                aria-hidden="true"
-                className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#B48CF2]"
-              />
-
-              <span className="inline-flex items-center gap-2 whitespace-nowrap text-[15px] leading-none font-bold text-white sm:text-[14px]">
-                <Truck
-                  className="h-4 w-4 shrink-0 text-[#FFC928]"
-                  aria-hidden="true"
-                />
-                <span>{secondMsg}</span>
-              </span>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Static accessible fallback when prefers-reduced-motion is enabled */}
-      <div className="hidden w-full items-center justify-center gap-3 px-4 motion-reduce:flex">
-        <span className="inline-flex items-center gap-1.5 truncate text-[14px] font-bold text-white">
-          {isSingleCustom ? (
-            <Sparkles
-              className="h-4 w-4 shrink-0 text-[#FFC928]"
-              aria-hidden="true"
-            />
-          ) : (
-            <Gift
-              className="h-4 w-4 shrink-0 text-[#FFC928]"
-              aria-hidden="true"
-            />
-          )}
-          <span>{firstMsg}</span>
-        </span>
-        {secondMsg && (
-          <>
-            <span
-              aria-hidden="true"
-              className="hidden h-1.5 w-1.5 shrink-0 rounded-full bg-[#B48CF2] sm:inline-block"
-            />
-            <span className="hidden items-center gap-1.5 truncate text-[14px] font-bold text-white sm:inline-flex">
-              <Truck
-                className="h-4 w-4 shrink-0 text-[#FFC928]"
-                aria-hidden="true"
-              />
-              <span>{secondMsg}</span>
-            </span>
-          </>
-        )}
+          {displayText}
+        </p>
       </div>
     </div>
   );

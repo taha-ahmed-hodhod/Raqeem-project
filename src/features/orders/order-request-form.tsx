@@ -38,6 +38,7 @@ import {
   uploadChildPhotoAction,
 } from "@/features/orders/actions";
 import { compressImageForUpload } from "@/lib/image-compression";
+import { getRaqeemWhatsAppUrl } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
 export interface OrderFormBookItemState {
@@ -167,9 +168,46 @@ export function OrderRequestForm({
     return idempotencyKeyRef.current;
   }
 
+  const activeVariants = useMemo(
+    () => bookVariants.filter((v) => v.active),
+    [bookVariants],
+  );
+  const defaultActivePageCount: BookPageCount = activeVariants.some(
+    (v) => v.page_count === initialPageCount,
+  )
+    ? initialPageCount
+    : (activeVariants[0]?.page_count ?? initialPageCount);
+
   const [items, setItems] = useState<OrderFormBookItemState[]>(() => [
-    createEmptyBookItem(initialPageCount, 1),
+    createEmptyBookItem(defaultActivePageCount, 1),
   ]);
+
+  const variantsSignature = bookVariants
+    .map((v) => `${v.page_count}:${v.price_piastres}:${v.active ? 1 : 0}`)
+    .sort()
+    .join("|");
+  const [prevVariantsSignature, setPrevVariantsSignature] =
+    useState(variantsSignature);
+  const [livePricingNotice, setLivePricingNotice] = useState<string | null>(
+    null,
+  );
+
+  if (variantsSignature !== prevVariantsSignature) {
+    setPrevVariantsSignature(variantsSignature);
+    const activeSet = new Set(activeVariants.map((v) => v.page_count));
+    const hasNowUnavailableSelection = items.some(
+      (it) => !activeSet.has(it.pageCount),
+    );
+    setLivePricingNotice(
+      hasNowUnavailableSelection
+        ? isAr
+          ? "تم تحديث إتاحة الباقات من قِبل الإدارة، وأصبحت إحدى الباقات المختارة غير متاحة حاليًا. يرجى اختيار باقة متاحة قبل إرسال الطلب (بياناتك محفوظة كما هي)."
+          : "Package availability was just updated and one of your selected packages is no longer available. Please choose an available package before submitting (your form data is preserved)."
+        : isAr
+          ? "تم تحديث أسعار الباقات من قِبل الإدارة، وتم إعادة احتساب إجمالي طلبك تلقائيًا دون فقدان بياناتك. يرجى مراجعة الإجمالي قبل إرسال الطلب."
+          : "Package prices were just updated by our team. Your order total has been recalculated automatically without losing your entered details. Please review before submitting.",
+    );
+  }
 
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
@@ -307,7 +345,7 @@ export function OrderRequestForm({
     setNextItemCounter((c) => c + 1);
     setItems((prev) => [
       ...prev,
-      createEmptyBookItem(initialPageCount, nextId),
+      createEmptyBookItem(defaultActivePageCount, nextId),
     ]);
   }
 
@@ -438,8 +476,17 @@ export function OrderRequestForm({
       }
     };
 
+    const activePageSet = new Set(activeVariants.map((v) => v.page_count));
     items.forEach((item, idx) => {
       const bookNum = idx + 1;
+      if (!activePageSet.has(item.pageCount)) {
+        recordError(
+          isAr
+            ? `الباقة المختارة للكتاب رقم ${bookNum} (${item.pageCount} صفحة) غير متاحة حاليًا. يرجى اختيار باقة متاحة.`
+            : `The selected package for Book #${bookNum} (${item.pageCount} pages) is no longer available. Please choose an available package.`,
+          `child-name-${item.clientId}`,
+        );
+      }
       if (!item.childName.trim()) {
         recordError(
           isAr
@@ -600,9 +647,11 @@ export function OrderRequestForm({
             ? isAr
               ? "تم إرسال عدة طلبات خلال وقت قصير. يرجى الانتظار قليلًا والمحاولة مرة أخرى."
               : "Too many requests in a short time. Please wait a moment and try again."
-            : isAr
-              ? "حصل خطأ ولم يتم إرسال الطلب. يرجى المحاولة مرة أخرى."
-              : "Something went wrong and your request was not sent. Please try again.";
+            : result.errorCode === "validation_failed" && result.message
+              ? result.message
+              : isAr
+                ? "حصل خطأ ولم يتم إرسال الطلب. يرجى المحاولة مرة أخرى."
+                : "Something went wrong and your request was not sent. Please try again.";
         setFormErrors([friendlyErr]);
         showToast({ variant: "error", title: friendlyErr });
         setIsSubmitting(false);
@@ -776,6 +825,41 @@ export function OrderRequestForm({
     );
   }
 
+  if (activeVariants.length === 0) {
+    return (
+      <div
+        role="status"
+        className="mx-auto flex max-w-xl flex-col items-center gap-4 rounded-[28px] border border-[#E7DAF5] bg-white p-8 text-center shadow-[0_12px_32px_-12px_rgba(99,36,197,0.14)]"
+      >
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F3EAFF] text-[#6324C5]">
+          <BookOpen className="h-7 w-7" aria-hidden="true" />
+        </div>
+        <h2 className="text-xl font-black text-[#43158C]">
+          {isAr
+            ? "لا توجد باقات متاحة للطلب حاليًا"
+            : "No packages are currently available for ordering"}
+        </h2>
+        <p className="text-sm leading-relaxed font-semibold text-[#625B75]">
+          {isAr
+            ? "تم إيقاف استقبال الطلبات الجديدة مؤقتًا. يمكنك التواصل معنا عبر واتساب للاستفسار أو الحجز المسبق."
+            : "New online book requests are temporarily paused. Please contact our team via WhatsApp for updates."}
+        </p>
+        <a
+          href={getRaqeemWhatsAppUrl(
+            isAr
+              ? "مرحبًا فريق رقيم، أرغب في الاستفسار عن موعد إتاحة باقات كتب التلوين."
+              : "Hello Raqeem team, I would like to ask when coloring book packages will be available.",
+          )}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-[46px] items-center justify-center rounded-full bg-[#6324C5] px-6 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#541CA9]"
+        >
+          {isAr ? "تواصل معنا عبر واتساب" : "Contact Us on WhatsApp"}
+        </a>
+      </div>
+    );
+  }
+
   return (
     <form
       onSubmit={handleSubmit}
@@ -796,6 +880,20 @@ export function OrderRequestForm({
 
       {/* ================= MAIN FORM COLUMN (RTL Right — 8 cols) ================= */}
       <div className="flex flex-col gap-6 lg:col-span-8">
+        {/* Live Pricing / Availability Update Banner (never silently changes totals) */}
+        {livePricingNotice && (
+          <div
+            role="status"
+            data-testid="live-pricing-change-banner"
+            className="flex items-start gap-3 rounded-2xl border border-[#F6D58E] bg-[#FFFBEB] p-4 text-xs leading-relaxed font-extrabold text-[#925400] sm:text-sm"
+          >
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#B76B00]" aria-hidden="true" />
+            <div className="flex-1">
+              <p>{livePricingNotice}</p>
+            </div>
+          </div>
+        )}
+
         {/* Validation Banner */}
         {formErrors.length > 0 && (
           <div
@@ -862,17 +960,21 @@ export function OrderRequestForm({
                   <div
                     role="radiogroup"
                     aria-label={isAr ? "عدد صفحات الكتاب" : "Book page count"}
-                    className="grid grid-cols-2 gap-3"
+                    className={cn(
+                      "grid gap-3",
+                      activeVariants.length > 1 ? "grid-cols-2" : "grid-cols-1",
+                    )}
                   >
-                    {([12, 24] as const).map((pages) => {
-                      const active = item.pageCount === pages;
-                      const price = pages === 24 ? price24 : price12;
+                    {activeVariants.map((variantOption) => {
+                      const pages = variantOption.page_count;
+                      const isSelected = item.pageCount === pages;
+                      const price = variantOption.price_egp;
                       return (
                         <button
                           key={pages}
                           type="button"
                           role="radio"
-                          aria-checked={active}
+                          aria-checked={isSelected}
                           onClick={() =>
                             updateItem(item.clientId, (prev) => ({
                               ...prev,
@@ -881,7 +983,7 @@ export function OrderRequestForm({
                           }
                           className={cn(
                             "flex min-h-[58px] cursor-pointer items-center justify-between gap-2 rounded-2xl border-2 px-3.5 py-2.5 text-start transition-all sm:px-4",
-                            active
+                            isSelected
                               ? "border-[#6324C5] bg-[#EFE3FF] text-[#43158C] shadow-xs"
                               : "border-[#E6DCF3] bg-white text-[#241747] hover:border-[#C9B1EC]",
                           )}
@@ -897,7 +999,7 @@ export function OrderRequestForm({
                           <span
                             className={cn(
                               "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2",
-                              active
+                              isSelected
                                 ? "border-[#6324C5] bg-[#6324C5] text-white"
                                 : "border-[#CBB9E6] bg-white text-transparent",
                             )}

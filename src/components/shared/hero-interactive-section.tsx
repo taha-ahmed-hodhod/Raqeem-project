@@ -27,12 +27,22 @@ export function HeroInteractiveSection({
   const locale = useLocale() as Locale;
   const isAr = locale === "ar";
 
-  const variant12 = bookVariants.find((v) => v.page_count === 12);
-  const variant24 = bookVariants.find((v) => v.page_count === 24);
-  const price12 = variant12?.price_egp ?? 250;
-  const price24 = variant24?.price_egp ?? 350;
+  const activeVariants = bookVariants.filter((v) => v.active);
+  const variant12 = activeVariants.find((v) => v.page_count === 12) ?? null;
+  const variant24 = activeVariants.find((v) => v.page_count === 24) ?? null;
+  const hasAnyActiveVariant = activeVariants.length > 0;
 
-  const [selectedPages, setSelectedPages] = useState<12 | 24>(12);
+  const [selectedPages, setSelectedPages] = useState<12 | 24>(
+    variant12 ? 12 : variant24 ? 24 : 12,
+  );
+  const effectiveSelectedPages: 12 | 24 =
+    selectedPages === 12 && variant12
+      ? 12
+      : selectedPages === 24 && variant24
+        ? 24
+        : variant12
+          ? 12
+          : 24;
   const resolvedHeroImage =
     heroImageUrl && heroImageUrl.trim().length > 0
       ? heroImageUrl.trim()
@@ -155,108 +165,133 @@ export function HeroInteractiveSection({
               {subtitleText}
             </p>
 
-            {/* Interactive 12 / 24 Pages Package Selector Pills (Live DB Prices) */}
-            <div
-              role="radiogroup"
-              aria-label={isAr ? "اختيار عدد الصفحات" : "Choose page count"}
-              className="mt-7 grid w-full max-w-[440px] grid-cols-2 gap-3"
-            >
-              {/* 12 Pages Pill */}
-              <button
-                type="button"
-                role="radio"
-                aria-checked={selectedPages === 12}
-                onClick={() => setSelectedPages(12)}
-                className={cn(
-                  "flex min-h-[54px] cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 px-3 py-2.5 text-center transition-all sm:px-4",
-                  selectedPages === 12
-                    ? "border-[#6324C5] bg-[#EFE3FF] text-[#43158C] shadow-[0_6px_18px_-6px_rgba(99,36,197,0.3)]"
-                    : "border-[#E5D8F2] bg-[#FFFDF8] text-[#4B2C71] hover:border-[#C7A8F2]",
-                )}
-              >
-                <span
+            {/* Interactive 12 / 24 Pages Package Selector Pills (Live DB Prices & Availability) */}
+            {hasAnyActiveVariant ? (
+              <>
+                <div
+                  role="radiogroup"
+                  aria-label={isAr ? "اختيار عدد الصفحات" : "Choose page count"}
                   className={cn(
-                    "flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-colors",
-                    selectedPages === 12
-                      ? "bg-[#6324C5] text-white"
-                      : "border border-[#D5C3EB] bg-white text-transparent",
+                    "mt-7 grid w-full max-w-[440px] gap-3",
+                    variant12 && variant24 ? "grid-cols-2" : "grid-cols-1 max-w-[260px]",
                   )}
                 >
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
-                <span className="flex flex-col leading-tight sm:flex-row sm:items-center sm:gap-1.5">
-                  <span className="text-[14px] font-extrabold sm:text-[15px]">
-                    {isAr ? "12 صفحة" : "12 Pages"}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="hidden text-[#9A7BC4] sm:inline"
-                  >
-                    •
-                  </span>
-                  <span className="text-[14px] font-black tabular-nums sm:text-[15px]">
-                    {price12} {isAr ? "ج.م" : "EGP"}
-                  </span>
-                </span>
-              </button>
-
-              {/* 24 Pages Pill */}
-              <button
-                type="button"
-                role="radio"
-                aria-checked={selectedPages === 24}
-                onClick={() => setSelectedPages(24)}
-                className={cn(
-                  "flex min-h-[54px] cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 px-3 py-2.5 text-center transition-all sm:px-4",
-                  selectedPages === 24
-                    ? "border-[#6324C5] bg-[#EFE3FF] text-[#43158C] shadow-[0_6px_18px_-6px_rgba(99,36,197,0.3)]"
-                    : "border-[#E5D8F2] bg-[#FFFDF8] text-[#4B2C71] hover:border-[#C7A8F2]",
-                )}
-              >
-                <span
-                  className={cn(
-                    "flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-colors",
-                    selectedPages === 24
-                      ? "bg-[#6324C5] text-white"
-                      : "border border-[#D5C3EB] bg-white text-transparent",
+                  {/* 12 Pages Pill */}
+                  {variant12 && (
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={effectiveSelectedPages === 12}
+                      onClick={() => setSelectedPages(12)}
+                      className={cn(
+                        "flex min-h-[54px] cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 px-3 py-2.5 text-center transition-all sm:px-4",
+                        effectiveSelectedPages === 12
+                          ? "border-[#6324C5] bg-[#EFE3FF] text-[#43158C] shadow-[0_6px_18px_-6px_rgba(99,36,197,0.3)]"
+                          : "border-[#E5D8F2] bg-[#FFFDF8] text-[#4B2C71] hover:border-[#C7A8F2]",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-colors",
+                          effectiveSelectedPages === 12
+                            ? "bg-[#6324C5] text-white"
+                            : "border border-[#D5C3EB] bg-white text-transparent",
+                        )}
+                      >
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                      <span className="flex flex-col leading-tight sm:flex-row sm:items-center sm:gap-1.5">
+                        <span className="text-[14px] font-extrabold sm:text-[15px]">
+                          {isAr ? "12 صفحة" : "12 Pages"}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="hidden text-[#9A7BC4] sm:inline"
+                        >
+                          •
+                        </span>
+                        <span className="text-[14px] font-black tabular-nums sm:text-[15px]">
+                          {variant12.price_egp} {isAr ? "ج.م" : "EGP"}
+                        </span>
+                      </span>
+                    </button>
                   )}
-                >
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
-                <span className="flex flex-col leading-tight sm:flex-row sm:items-center sm:gap-1.5">
-                  <span className="text-[14px] font-extrabold sm:text-[15px]">
-                    {isAr ? "24 صفحة" : "24 Pages"}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="hidden text-[#9A7BC4] sm:inline"
+
+                  {/* 24 Pages Pill */}
+                  {variant24 && (
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={effectiveSelectedPages === 24}
+                      onClick={() => setSelectedPages(24)}
+                      className={cn(
+                        "flex min-h-[54px] cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 px-3 py-2.5 text-center transition-all sm:px-4",
+                        effectiveSelectedPages === 24
+                          ? "border-[#6324C5] bg-[#EFE3FF] text-[#43158C] shadow-[0_6px_18px_-6px_rgba(99,36,197,0.3)]"
+                          : "border-[#E5D8F2] bg-[#FFFDF8] text-[#4B2C71] hover:border-[#C7A8F2]",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-colors",
+                          effectiveSelectedPages === 24
+                            ? "bg-[#6324C5] text-white"
+                            : "border border-[#D5C3EB] bg-white text-transparent",
+                        )}
+                      >
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                      <span className="flex flex-col leading-tight sm:flex-row sm:items-center sm:gap-1.5">
+                        <span className="text-[14px] font-extrabold sm:text-[15px]">
+                          {isAr ? "24 صفحة" : "24 Pages"}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="hidden text-[#9A7BC4] sm:inline"
+                        >
+                          •
+                        </span>
+                        <span className="text-[14px] font-black tabular-nums sm:text-[15px]">
+                          {variant24.price_egp} {isAr ? "ج.م" : "EGP"}
+                        </span>
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Primary CTA Button (routes to /order with selected package pre-filled) */}
+                <div className="mt-5 flex w-full max-w-[380px] flex-col items-center gap-3">
+                  <Link
+                    href={`/order?pages=${effectiveSelectedPages}`}
+                    className="inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-gradient-to-b from-[#6C1EA6] to-[#4E117C] px-8 py-3 text-[17px] font-extrabold text-white shadow-[0_12px_28px_-6px_rgba(88,24,136,0.48)] transition-all hover:-translate-y-0.5 hover:from-[#7722B5] hover:to-[#5A158E] active:translate-y-0"
                   >
-                    •
-                  </span>
-                  <span className="text-[14px] font-black tabular-nums sm:text-[15px]">
-                    {price24} {isAr ? "ج.م" : "EGP"}
-                  </span>
-                </span>
-              </button>
-            </div>
+                    {isAr ? "اطلب كتابك الآن" : "Order Your Book Now"}
+                  </Link>
 
-            {/* Primary CTA Button (routes to /order with selected package pre-filled) */}
-            <div className="mt-5 flex w-full max-w-[380px] flex-col items-center gap-3">
-              <Link
-                href={`/order?pages=${selectedPages}`}
-                className="inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-gradient-to-b from-[#6C1EA6] to-[#4E117C] px-8 py-3 text-[17px] font-extrabold text-white shadow-[0_12px_28px_-6px_rgba(88,24,136,0.48)] transition-all hover:-translate-y-0.5 hover:from-[#7722B5] hover:to-[#5A158E] active:translate-y-0"
-              >
-                {isAr ? "اطلب كتابك الآن" : "Order Your Book Now"}
-              </Link>
-
-              {/* Secondary Underlined Link -> Full Works Gallery */}
-              <Link
-                href="/works"
-                className="inline-flex min-h-[40px] items-center justify-center border-b-2 border-[#6324C5]/60 pb-0.5 text-[15px] font-extrabold text-[#5B1FA8] transition-colors hover:border-[#43158C] hover:text-[#43158C]"
-              >
-                {isAr ? "شاهد أبطالنا" : "View our Heros"}
-              </Link>
-            </div>
+                  {/* Secondary Underlined Link -> Full Works Gallery */}
+                  <Link
+                    href="/works"
+                    className="inline-flex min-h-[40px] items-center justify-center border-b-2 border-[#6324C5]/60 pb-0.5 text-[15px] font-extrabold text-[#5B1FA8] transition-colors hover:border-[#43158C] hover:text-[#43158C]"
+                  >
+                    {isAr ? "شاهد أبطالنا" : "View our Heros"}
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <div className="mt-7 flex w-full max-w-[400px] flex-col items-center gap-3 rounded-2xl border border-[#E5D8F2] bg-white/90 px-5 py-4 text-center shadow-xs">
+                <p className="text-sm font-extrabold text-[#43158C]">
+                  {isAr
+                    ? "باقات الكتب غير متاحة للطلب حاليًا، وسنعود لاستقبال الطلبات قريبًا."
+                    : "Coloring book packages are temporarily unavailable for new requests."}
+                </p>
+                <Link
+                  href="/works"
+                  className="inline-flex min-h-[40px] items-center justify-center border-b-2 border-[#6324C5]/60 pb-0.5 text-[15px] font-extrabold text-[#5B1FA8]"
+                >
+                  {isAr ? "شاهد أبطالنا" : "View our Heros"}
+                </Link>
+              </div>
+            )}
           </div>
 
           {/* Column 2 (RTL Left on Desktop, First on Mobile): Open-Book Framed Live Hero Image */}

@@ -44,6 +44,7 @@ export interface PublicCatalogAndCmsData {
     imageUrl?: string;
   };
   announcementBar: {
+    enabled: boolean;
     ar: string | null;
     en: string | null;
   };
@@ -211,6 +212,7 @@ export async function getPublicCatalogAndCmsData(): Promise<PublicCatalogAndCmsD
       imageUrl: "/images/stitch/hero-main.png",
     },
     announcementBar: {
+      enabled: true,
       ar: null,
       en: null,
     },
@@ -301,8 +303,9 @@ export async function getPublicCatalogAndCmsData(): Promise<PublicCatalogAndCmsD
         .order("sort_order", { ascending: true }),
     ]);
 
+    // Preserve an empty array when Supabase succeeds and all packages are disabled by admin
     const bookVariants =
-      variantsRes.data && variantsRes.data.length > 0
+      !variantsRes.error && Array.isArray(variantsRes.data)
         ? (variantsRes.data as BookVariantRow[])
         : DEFAULT_BOOK_VARIANTS;
 
@@ -318,6 +321,7 @@ export async function getPublicCatalogAndCmsData(): Promise<PublicCatalogAndCmsD
 
     const heroOverrides: PublicCatalogAndCmsData["heroOverrides"] = {};
     const announcementBar: PublicCatalogAndCmsData["announcementBar"] = {
+      enabled: true,
       ar: null,
       en: null,
     };
@@ -346,6 +350,9 @@ export async function getPublicCatalogAndCmsData(): Promise<PublicCatalogAndCmsD
         if (row.key === "announcement_bar") {
           announcementBar.ar = row.value?.trim() || null;
           announcementBar.en = row.value_en?.trim() || null;
+        }
+        if (row.key === "announcement_bar_enabled") {
+          announcementBar.enabled = row.value?.trim().toLowerCase() !== "false";
         }
         if (row.key === "faqs" && Array.isArray(row.value_json)) {
           faqs = row.value_json as FaqItem[];
@@ -421,6 +428,61 @@ export async function getPublicCatalogAndCmsData(): Promise<PublicCatalogAndCmsD
     }
 
 export async function getAnnouncementBarContent(): Promise<{
+  enabled: boolean;
+  ar: string | null;
+  en: string | null;
+}> {
+  try {
+    const env = getPublicEnv();
+    if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      return { enabled: true, ar: null, en: null };
+    }
+
+    const supabase = createClient(
+      env.NEXT_PUBLIC_SUPABASE_URL,
+      env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      {
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: {
+          fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }),
+        },
+      },
+    );
+
+    const { data } = await supabase
+      .from("site_content")
+      .select("key, value, value_en")
+      .in("key", ["announcement_bar", "announcement_bar_enabled"]);
+
+    if (!data || data.length === 0) {
+      return { enabled: true, ar: null, en: null };
+    }
+
+    let enabled = true;
+    let ar: string | null = null;
+    let en: string | null = null;
+
+    for (const row of data as Array<{
+      key: string;
+      value: string | null;
+      value_en: string | null;
+    }>) {
+      if (row.key === "announcement_bar") {
+        ar = typeof row.value === "string" && row.value.trim() ? row.value.trim() : null;
+        en = typeof row.value_en === "string" && row.value_en.trim() ? row.value_en.trim() : null;
+      }
+      if (row.key === "announcement_bar_enabled") {
+        enabled = String(row.value ?? "true").trim().toLowerCase() !== "false";
+      }
+    }
+
+    return { enabled, ar, en };
+  } catch {
+    return { enabled: true, ar: null, en: null };
+  }
+}
+
+export async function getSeoDescriptionContent(): Promise<{
   ar: string | null;
   en: string | null;
 }> {
@@ -444,7 +506,7 @@ export async function getAnnouncementBarContent(): Promise<{
     const { data } = await supabase
       .from("site_content")
       .select("value, value_en")
-      .eq("key", "announcement_bar")
+      .eq("key", "seo_description")
       .maybeSingle();
 
     if (!data) return { ar: null, en: null };

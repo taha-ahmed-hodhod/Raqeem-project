@@ -13,7 +13,10 @@ import { SiteHeader } from "@/components/shared/site-header";
 import { SiteFooter } from "@/components/shared/site-footer";
 import { ToastProvider } from "@/components/shared/toast-provider";
 import { PublicLiveSync } from "@/components/shared/public-live-sync";
-import { getAnnouncementBarContent } from "@/features/content/cms-data";
+import {
+  getAnnouncementBarContent,
+  getSeoDescriptionContent,
+} from "@/features/content/cms-data";
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -33,11 +36,17 @@ export async function generateMetadata({
     return {};
   }
 
-  const t = await getTranslations({ locale, namespace: "metadata" });
+  const [t, seoDescription] = await Promise.all([
+    getTranslations({ locale, namespace: "metadata" }),
+    getSeoDescriptionContent(),
+  ]);
+
+  const resolvedDescription =
+    (locale === "ar" ? seoDescription.ar : seoDescription.en) || t("description");
 
   return {
     title: t("title"),
-    description: t("description"),
+    description: resolvedDescription,
     manifest: "/manifest.webmanifest",
     icons: {
       icon: "/icons/admin-icon-192.png",
@@ -92,14 +101,15 @@ export default async function LocaleLayout({
         <NextIntlClientProvider messages={messages}>
           <ToastProvider>
             <PublicLiveSync />
-            <div className="fixed inset-x-0 top-0 z-50">
+            <div className="sticky top-0 z-50 w-full">
               <AnnouncementBar
+                initialEnabled={announcementBar.enabled}
                 customTextAr={announcementBar.ar}
                 customTextEn={announcementBar.en}
               />
               <SiteHeader />
             </div>
-            <main className="min-h-screen w-full flex-1 bg-[#F8F5FF] pt-[104px] md:pt-[108px]">
+            <main className="min-h-screen w-full flex-1 bg-[#F8F5FF]">
               {children}
             </main>
             <SiteFooter />

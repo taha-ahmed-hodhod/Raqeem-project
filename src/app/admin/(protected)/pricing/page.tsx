@@ -1,131 +1,103 @@
-import { BookOpen, Info } from "lucide-react";
+import { Info } from "lucide-react";
 import { getAdminCommercialAndCmsData } from "@/features/admin/queries";
-import { updateBookVariantPriceAction } from "@/features/admin/actions";
+import { BookPackagePricingCard } from "@/features/admin/book-package-pricing-card";
+
+export const dynamic = "force-dynamic";
 
 export default async function AdminPricingPage() {
   const { bookVariants } = await getAdminCommercialAndCmsData();
 
-  async function handleSaveVariant(formData: FormData) {
-    "use server";
-    await updateBookVariantPriceAction(formData);
-  }
+  // Always order 12-page first (Right in RTL) then 24-page (Left in RTL)
+  const sortedVariants = [...bookVariants].sort(
+    (a, b) => a.page_count - b.page_count,
+  );
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-extrabold text-foreground">
-          إدارة أسعار باقات الكتب (12 و24 صفحة)
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          عدّل أسعار باقات كتب التلوين وعناوينها بالعربية والإنجليزية بدون أي
-          تعديل برمجي. التغييرات تطبق فوراً على الطلبات الجديدة ولا تغير لقطات
-          أسعار الطلبات السابقة.
-        </p>
+    <div className="mx-auto flex max-w-[1160px] flex-col gap-6 pb-8">
+      {/* Decorative Lavender Page Header */}
+      <header className="relative overflow-hidden rounded-[28px] border border-[#E8E1F2] bg-gradient-to-b from-[#EFE5FF] via-[#F5EEFF] to-[#FAF7FF] px-5 py-6 text-center shadow-[0_6px_24px_rgba(99,36,197,0.05)] sm:px-8 sm:py-7">
+        {/* Soft Paper Clouds at Edges */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-4 -right-6 h-16 w-40 rounded-full bg-white/75 blur-[1px]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-4 -left-6 h-16 w-40 rounded-full bg-white/75 blur-[1px]"
+        />
+
+        {/* Right Open Book Illustration (RTL Start) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 right-4 hidden -translate-y-1/2 lg:block xl:right-8"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/pricing/header-open-book.png"
+            alt=""
+            className="h-20 w-auto object-contain drop-shadow-[0_6px_12px_rgba(99,36,197,0.12)]"
+          />
+        </div>
+
+        {/* Left Books & Pencils Illustration (RTL End) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-4 hidden -translate-y-1/2 lg:block xl:left-8"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/pricing/header-books-pencils.png"
+            alt=""
+            className="h-22 w-auto object-contain drop-shadow-[0_6px_12px_rgba(99,36,197,0.12)]"
+          />
+        </div>
+
+        <div className="relative z-10 mx-auto max-w-2xl space-y-2">
+          <h1 className="text-2xl font-black tracking-tight text-[#241747] sm:text-[28px]">
+            إدارة{" "}
+            <span className="relative inline-block">
+              <span>أسعار باقات</span>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 160 16"
+                preserveAspectRatio="none"
+                className="pointer-events-none absolute -bottom-1.5 left-0 h-3 w-full"
+              >
+                <path
+                  d="M 4,11 C 46,5 114,5 156,10"
+                  fill="none"
+                  stroke="#FFC928"
+                  strokeWidth="5.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </span>{" "}
+            الكتب (12 و24 صفحة)
+          </h1>
+          <p className="text-xs leading-relaxed font-semibold text-[#625B75] sm:text-sm">
+            عدّل أسعار باقات كتب التلوين وعناوينها بالعربية والإنجليزية بسهولة.
+            التغييرات تطبق على الطلبات الجديدة دون التأثير على أسعار الطلبات
+            السابقة.
+          </p>
+        </div>
       </header>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        {bookVariants.map((variant) => (
-          <form
-            key={variant.page_count}
-            action={handleSaveVariant}
-            className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-6 shadow-2xs"
-          >
-            <input type="hidden" name="pages" value={variant.page_count} />
-
-            <div className="flex items-center justify-between border-b border-border/70 pb-3">
-              <div className="flex items-center gap-2">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-600">
-                  <BookOpen className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <h2 className="text-lg font-extrabold text-foreground">
-                  باقة {variant.page_count} صفحة تلوين
-                </h2>
-              </div>
-              <span className="rounded-full bg-primary-50 px-3 py-1 text-xs font-extrabold text-primary-700">
-                السعر الحالي: {variant.price_egp} ج.م
-              </span>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor={`price-${variant.page_count}`}
-                className="text-xs font-bold text-foreground"
-              >
-                السعر بالجنيه المصري (EGP)
-              </label>
-              <input
-                id={`price-${variant.page_count}`}
-                name="priceEgp"
-                type="number"
-                min={1}
-                max={100000}
-                required
-                defaultValue={variant.price_egp}
-                className="h-11 w-full rounded-xl border border-border bg-surface-muted/60 px-3.5 text-base font-extrabold text-foreground focus:border-primary-500 focus:bg-surface focus:outline-none"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor={`title-ar-${variant.page_count}`}
-                className="text-xs font-bold text-foreground"
-              >
-                العنوان باللغة العربية
-              </label>
-              <input
-                id={`title-ar-${variant.page_count}`}
-                name="titleAr"
-                type="text"
-                required
-                defaultValue={variant.title_ar}
-                className="h-11 w-full rounded-xl border border-border bg-surface-muted/60 px-3.5 text-sm text-foreground focus:border-primary-500 focus:bg-surface focus:outline-none"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor={`title-en-${variant.page_count}`}
-                className="text-xs font-bold text-foreground"
-              >
-                العنوان باللغة الإنجليزية (English Title)
-              </label>
-              <input
-                id={`title-en-${variant.page_count}`}
-                name="titleEn"
-                type="text"
-                dir="ltr"
-                required
-                defaultValue={variant.title_en}
-                className="h-11 w-full rounded-xl border border-border bg-surface-muted/60 px-3.5 text-start text-sm text-foreground focus:border-primary-500 focus:bg-surface focus:outline-none"
-              />
-            </div>
-
-            <label className="flex cursor-pointer items-center gap-2.5 pt-1 text-xs font-bold text-foreground">
-              <input
-                type="checkbox"
-                name="active"
-                defaultChecked={variant.active}
-                className="h-4 w-4 rounded accent-primary-500"
-              />
-              <span>الباقة مفعّلة ومتاحة للطلب في الموقع</span>
-            </label>
-
-            <button
-              type="submit"
-              className="mt-2 min-h-[44px] w-full cursor-pointer rounded-xl bg-primary-500 px-5 py-2.5 text-sm font-extrabold text-white shadow-xs transition-colors hover:bg-primary-600"
-            >
-              حفظ تعديلات باقة {variant.page_count} صفحة
-            </button>
-          </form>
+      {/* Equal-Height Package Cards Grid (12-page Right, 24-page Left on Desktop) */}
+      <div className="grid grid-cols-1 items-stretch gap-6 xl:grid-cols-2">
+        {sortedVariants.map((variant) => (
+          <BookPackagePricingCard key={variant.page_count} variant={variant} />
         ))}
       </div>
 
-      <div className="flex items-start gap-2.5 rounded-xl border border-border bg-surface-muted p-4 text-xs text-muted-foreground">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary-500" />
+      {/* Bottom Information Banner (no technical DB column names) */}
+      <div className="flex items-start gap-3 rounded-2xl border border-[#E4D7FA] bg-[#F6F0FF] px-5 py-4 text-xs leading-relaxed font-bold text-[#4B2C71] sm:text-sm">
+        <Info
+          className="mt-0.5 h-5 w-5 shrink-0 text-[#6324C5]"
+          aria-hidden="true"
+        />
         <p>
-          تُحفظ الأسعار في قاعدة البيانات بوحدة القرش (`price_piastres`) لضمان
-          الدقة المحاسبية التامة، وتُلتقط نسخة ثابتة من السعر مع كل طلب جديد عند
-          إرساله.
+          تُطبّق تعديلات الأسعار على الطلبات الجديدة فقط، وتظل أسعار الطلبات
+          السابقة محفوظة كما هي لضمان الدقة المالية.
         </p>
       </div>
     </div>

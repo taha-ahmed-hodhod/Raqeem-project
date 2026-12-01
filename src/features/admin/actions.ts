@@ -235,50 +235,101 @@ export async function confirmOrderDepositAction(
 
 export async function updateBookVariantPriceAction(
   formData: FormData,
-): Promise<{ ok: boolean; error?: string }> {
-  await requireAdminAccess();
+): Promise<{
+  ok: boolean;
+  error?: string;
+  requiresLogin?: boolean;
+  variant?: {
+    page_count: 12 | 24;
+    price_egp: number;
+    price_piastres: number;
+    title_ar: string;
+    title_en: string;
+    active: boolean;
+  };
+}> {
+  const access = await verifyAdminAccess();
+  if (!access.authorized) {
+    return {
+      ok: false,
+      requiresLogin: true,
+      error: "غير مصرح لك بتعديل أسعار الباقات. يرجى تسجيل الدخول بحساب الإدارة.",
+    };
+  }
 
   const pages = Number(formData.get("pages"));
-  const priceEgp = Number(formData.get("priceEgp"));
+  const rawPrice = String(formData.get("priceEgp") ?? "").trim();
+  const priceEgp = Number(rawPrice);
   const titleAr = String(formData.get("titleAr") ?? "").trim();
   const titleEn = String(formData.get("titleEn") ?? "").trim();
-  const active = formData.get("active") === "true" || formData.get("active") === "on";
+  const active =
+    formData.get("active") === "true" || formData.get("active") === "on";
+
+  if (pages !== 12 && pages !== 24) {
+    return { ok: false, error: "نوع الباقة غير صالح." };
+  }
 
   if (
-    (pages !== 12 && pages !== 24) ||
+    rawPrice === "" ||
     !Number.isFinite(priceEgp) ||
-    priceEgp < 1 ||
+    priceEgp <= 0 ||
     priceEgp > 100000
   ) {
-    return { ok: false, error: "سعر الكتاب غير صالح." };
+    return {
+      ok: false,
+      error: "يرجى إدخال سعر صالح أكبر من صفر بالجنيه المصري.",
+    };
+  }
+
+  if (!titleAr || !titleEn) {
+    return {
+      ok: false,
+      error: "يرجى إدخال عنوان الباقة باللغتين العربية والإنجليزية.",
+    };
   }
 
   const pricePiastres = Math.round(priceEgp * 100);
+  const normalizedPriceEgp = pricePiastres / 100;
   const supabase = await createSupabaseServerClient();
 
   const { error } = await supabase
     .from("book_prices")
     .update({
       price_piastres: pricePiastres,
-      title_ar: titleAr || (pages === 12 ? "كتاب تلوين 12 صفحة" : "كتاب تلوين 24 صفحة"),
-      title_en: titleEn || (pages === 12 ? "12-Page Coloring Book" : "24-Page Coloring Book"),
+      title_ar: titleAr,
+      title_en: titleEn,
       active,
       updated_at: new Date().toISOString(),
     })
     .eq("pages", pages);
 
   if (error) {
-    return { ok: false, error: error.message };
+    return {
+      ok: false,
+      error: "تعذّر حفظ تعديلات الباقة. يرجى المحاولة مرة أخرى.",
+    };
   }
 
   revalidatePath("/admin/pricing");
+  revalidatePath("/", "layout");
   revalidatePath("/ar");
   revalidatePath("/en");
   revalidatePath("/ar/pricing");
   revalidatePath("/en/pricing");
   revalidatePath("/ar/order");
   revalidatePath("/en/order");
-  return { ok: true };
+
+  return {
+    ok: true,
+    variant: {
+      page_count: pages,
+      price_egp: normalizedPriceEgp,
+      price_piastres: pricePiastres,
+      title_ar: titleAr,
+      title_en: titleEn,
+      active,
+    },
+  };
 }
 
 export async function upsertPromotionTierAction(
@@ -481,6 +532,50 @@ export async function updateSiteContentAction(
   revalidatePath("/ar");
   revalidatePath("/en");
   return { ok: true };
+}
+
+/**
+ * Toggles ONLY the public visibility of the top Announcement Bar (`announcement_bar_enabled`)
+ * without overwriting or publishing any unsaved draft text in `announcement_bar`.
+ */
+export async function toggleAnnouncementBarAction(
+  enabled: boolean,
+): Promise<{ ok: boolean; enabled: boolean; error?: string; requiresLogin?: boolean }> {
+  const access = await verifyAdminAccess();
+  if (!access.authorized) {
+    return {
+      ok: false,
+      enabled: !enabled,
+      requiresLogin: true,
+      error: "انتهت جلسة تسجيل الدخول. يرجى تسجيل الدخول مرة أخرى.",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const nextVal = enabled ? "true" : "false";
+  const { error } = await supabase.from("site_content").upsert(
+    {
+      key: "announcement_bar_enabled",
+      value: nextVal,
+      value_en: nextVal,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "key" },
+  );
+
+  if (error) {
+    return {
+      ok: false,
+      enabled: !enabled,
+      error: "تعذّر تحديث حالة شريط الإعلان. حاول مرة أخرى.",
+    };
+  }
+
+  revalidatePath("/admin/content");
+  revalidatePath("/", "layout");
+  revalidatePath("/ar");
+  revalidatePath("/en");
+  return { ok: true, enabled };
 }
 
 export async function updateContactSettingsAction(

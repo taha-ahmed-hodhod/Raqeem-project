@@ -174,6 +174,21 @@ export async function submitOrderRequestAction(
 
   const input = parsed.data;
   const catalog = await getPublicCatalogAndCmsData();
+  const activePageCounts = new Set(
+    catalog.bookVariants.filter((v) => v.active).map((v) => v.page_count),
+  );
+  const unavailableItem = input.items.find(
+    (item) => !activePageCounts.has(item.pageCount),
+  );
+  if (unavailableItem) {
+    return {
+      ok: false,
+      errorCode: "validation_failed",
+      message:
+        "عذرًا، إحدى الباقات المختارة غير متاحة للطلب حاليًا. يرجى مراجعة الباقات المتاحة والمحاولة مرة أخرى.",
+    };
+  }
+
   const selectedGov =
     catalog.governorates.find((g) => g.code === input.governorate) ?? null;
 

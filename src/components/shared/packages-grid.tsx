@@ -31,10 +31,9 @@ export function PackagesGrid({
   promotions,
 }: PackagesGridProps) {
   const isAr = locale === "ar";
-  const variant12 = bookVariants.find((v) => v.page_count === 12);
-  const variant24 = bookVariants.find((v) => v.page_count === 24);
-  const price12 = variant12?.price_egp ?? 250;
-  const price24 = variant24?.price_egp ?? 350;
+  const variant12 = bookVariants.find((v) => v.page_count === 12 && v.active) ?? null;
+  const variant24 = bookVariants.find((v) => v.page_count === 24 && v.active) ?? null;
+  const hasIndividualVariants = Boolean(variant12 || variant24);
 
   const promo2 = promotions.find((p) => p.min_quantity === 2 && p.active);
   const promo3 = promotions.find((p) => p.min_quantity >= 3 && p.active);
@@ -47,9 +46,25 @@ export function PackagesGrid({
 
   return (
     <div className="flex flex-col gap-8">
-      {/* 3 Storybook-Series Package Cards: RTL Right-to-Left (12 pages -> 24 pages -> Corporate) */}
+      {/* Storybook-Series Package Cards (only active individual packages + Corporate) */}
       <div className="grid grid-cols-1 items-stretch gap-7 lg:grid-cols-3 lg:gap-6">
+        {!hasIndividualVariants && (
+          <article className="flex flex-col items-center justify-center rounded-[28px] border-2 border-dashed border-[#D8C9EE] bg-[#FAF7FF] p-8 text-center lg:col-span-2">
+            <h3 className="text-xl font-black text-[#43158C]">
+              {isAr
+                ? "الباقات الفردية غير متاحة للطلب حاليًا"
+                : "Individual packages are currently unavailable"}
+            </h3>
+            <p className="mt-2 max-w-md text-sm font-semibold text-[#625B75]">
+              {isAr
+                ? "تم إيقاف باقات 12 و24 صفحة مؤقتًا. يمكنك متابعتنا أو التواصل معنا عبر واتساب للاستفسار عن أقرب موعد لإتاحة الطلبات الجديدة."
+                : "Our 12-page and 24-page individual books are temporarily paused. Please reach out on WhatsApp for updates."}
+            </p>
+          </article>
+        )}
+
         {/* ================= Card 1: 12-Page Package ================= */}
+        {variant12 && (
         <article className="group relative flex flex-col overflow-hidden rounded-[28px] border-2 border-[#E2D4F4] bg-[#FFFDF7] shadow-[0_5px_0_#F2DFC5,0_9px_0_#E6CCA9,0_16px_34px_-10px_rgba(99,36,197,0.14)] transition-transform duration-300 hover:-translate-y-1 motion-reduce:transition-none">
           {/* Top Illustrated Artwork */}
           <div className="relative h-[185px] w-full shrink-0 overflow-hidden bg-[#F3EAFF] sm:h-[205px] lg:h-[195px]">
@@ -69,13 +84,15 @@ export function PackagesGrid({
           {/* Creamy Paper Details Sheet */}
           <div className="relative -mt-4 flex flex-1 flex-col items-center rounded-t-[24px] bg-[#FFFDF7] px-6 pt-5 pb-6 text-center">
             <h3 className="text-[24px] leading-snug font-extrabold text-[#43158C]">
-              {isAr ? "باقة 12 صفحة" : "12-Page Book"}
+              {isAr
+                ? variant12.title_ar || "باقة 12 صفحة"
+                : variant12.title_en || "12-Page Book"}
             </h3>
 
             {/* Price Pill */}
             <div className="mt-2.5 flex min-h-[46px] items-center justify-center rounded-full bg-[#F3EAFF] px-6 py-1.5">
               <span className="text-[28px] leading-none font-black text-[#6324C5] tabular-nums">
-                {price12}
+                {variant12.price_egp}
               </span>
               <span className="ms-1.5 text-sm font-extrabold text-[#43158C]">
                 {isAr ? "ج.م" : "EGP"}
@@ -123,8 +140,10 @@ export function PackagesGrid({
             </Link>
           </div>
         </article>
+        )}
 
         {/* ================= Card 2: 24-Page Package (Most Popular) ================= */}
+        {variant24 && (
         <article className="group relative flex flex-col overflow-hidden rounded-[28px] border-2 border-[#6324C5] bg-[#FFFDF7] shadow-[0_5px_0_#F2DFC5,0_9px_0_#E6CCA9,0_20px_42px_-10px_rgba(99,36,197,0.26)] ring-2 ring-[#6324C5]/15 transition-transform duration-300 hover:-translate-y-1 motion-reduce:transition-none">
           {/* Golden Bookmark Ribbon ("الأكثر طلبًا") */}
           <div
@@ -160,13 +179,15 @@ export function PackagesGrid({
           {/* Creamy Paper Details Sheet */}
           <div className="relative -mt-4 flex flex-1 flex-col items-center rounded-t-[24px] bg-[#FFFDF7] px-6 pt-5 pb-6 text-center">
             <h3 className="text-[24px] leading-snug font-extrabold text-[#43158C]">
-              {isAr ? "باقة 24 صفحة" : "24-Page Book"}
+              {isAr
+                ? variant24.title_ar || "باقة 24 صفحة"
+                : variant24.title_en || "24-Page Book"}
             </h3>
 
             {/* Price Pill */}
             <div className="mt-2.5 flex min-h-[46px] items-center justify-center rounded-full bg-[#F3EAFF] px-6 py-1.5">
               <span className="text-[28px] leading-none font-black text-[#6324C5] tabular-nums">
-                {price24}
+                {variant24.price_egp}
               </span>
               <span className="ms-1.5 text-sm font-extrabold text-[#43158C]">
                 {isAr ? "ج.م" : "EGP"}
@@ -214,6 +235,7 @@ export function PackagesGrid({
             </Link>
           </div>
         </article>
+        )}
 
         {/* ================= Card 3: Corporate Package (باقة المؤسسات) ================= */}
         <article className="group relative flex flex-col overflow-hidden rounded-[28px] border-2 border-[#E2D4F4] bg-[#FFFDF7] shadow-[0_5px_0_#F2DFC5,0_9px_0_#E6CCA9,0_16px_34px_-10px_rgba(99,36,197,0.14)] transition-transform duration-300 hover:-translate-y-1 motion-reduce:transition-none">
