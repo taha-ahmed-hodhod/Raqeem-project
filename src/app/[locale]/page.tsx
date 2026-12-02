@@ -1,5 +1,4 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { Pencil } from "lucide-react";
 import type { Locale } from "@/lib/i18n/routing";
 import { getPublicCatalogAndCmsData } from "@/features/content/cms-data";
 import {
@@ -14,7 +13,13 @@ import { ReviewsCarouselSection } from "@/components/shared/reviews-carousel-sec
 import { SocialFollowSection } from "@/components/shared/social-follow-section";
 import { PromotionalPosterPopup } from "@/components/shared/promotional-poster-popup";
 import { ScrollReveal } from "@/components/shared/scroll-reveal";
+import { SectionHeading } from "@/components/shared/section-heading";
 import { OrderRequestForm } from "@/features/orders/order-request-form";
+import {
+  computeVisibleSectionBackgrounds,
+  getSectionSurfaceClass,
+} from "@/lib/section-alternation";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -79,6 +84,12 @@ export default async function HomePage({
   };
 
   const vis = cmsData.sectionVisibility;
+  const hasSocialLinks = cmsData.socialLinks.some(
+    (item) => item.active && item.url && item.url.trim().length > 0,
+  );
+  const sectionTones = computeVisibleSectionBackgrounds(vis, {
+    hasSocialLinks,
+  });
 
   return (
     <div className="flex w-full flex-col">
@@ -92,6 +103,7 @@ export default async function HomePage({
           titleOverride={titleOverride}
           subtitleOverride={subtitleOverride}
           heroImageUrl={cmsData.heroOverrides.imageUrl}
+          surfaceClassName={getSectionSurfaceClass(sectionTones.hero, "light")}
         />
       )}
 
@@ -101,12 +113,22 @@ export default async function HomePage({
           locale={typedLocale}
           promotions={cmsData.promotions}
           copy={whyRaqeemCopy}
+          surfaceClassName={getSectionSurfaceClass(
+            sectionTones.benefits,
+            "lavender",
+          )}
         />
       )}
 
       {/* 3. Transformation Portfolio / Wooden Bookshelf ("أبطال من عالم رقيم") */}
       {vis.featuredWorks && (
-        <section id="portfolio-section" className="w-full bg-[#F8F5FF] py-16">
+        <section
+          id="portfolio-section"
+          className={cn(
+            "w-full py-11 sm:py-14 lg:py-[72px]",
+            getSectionSurfaceClass(sectionTones.featuredWorks, "light"),
+          )}
+        >
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
             <PortfolioBookshelfSection
               items={selectHomePortfolioItems(portfolioItems)}
@@ -117,22 +139,19 @@ export default async function HomePage({
 
       {/* 4. Pricing & Special Offers (باقات كتب التلوين المخصصة) */}
       {vis.packages && (
-        <section id="pricing-section" className="w-full bg-white py-16">
-          <div className="mx-auto flex max-w-7xl flex-col gap-10 px-4 sm:px-6 lg:px-10">
-            <div className="mx-auto flex max-w-2xl flex-col items-center gap-2 text-center">
-              <h2 className="text-[28px] leading-[1.3] font-extrabold text-[#43158C] sm:text-[36px] lg:text-[42px]">
-                {isAr
-                  ? "باقات كتب التلوين المخصصة"
-                  : t("pricingSection.title")}
-              </h2>
-              <div
-                aria-hidden="true"
-                className="flex items-center justify-center gap-2"
-              >
-                <span className="h-1.5 w-36 rounded-full bg-gradient-to-r from-[#FFC928]/40 via-[#FFC928] to-[#F59E0B] sm:w-44" />
-                <Pencil className="h-5 w-5 -rotate-12 text-[#F59E0B]" />
-              </div>
-            </div>
+        <section
+          id="pricing-section"
+          className={cn(
+            "w-full py-11 sm:py-14 lg:py-[72px]",
+            getSectionSurfaceClass(sectionTones.packages, "lavender"),
+          )}
+        >
+          <div className="mx-auto flex max-w-7xl flex-col px-4 sm:px-6 lg:px-10">
+            <SectionHeading
+              title={
+                isAr ? "باقات كتب التلوين المخصصة" : t("pricingSection.title")
+              }
+            />
 
             {/* 3 Storybook-Series Packages + Unified Shared Details Bar */}
             <ScrollReveal>
@@ -148,58 +167,60 @@ export default async function HomePage({
 
       {/* 5. Customer Reviews Carousel & Submission Popup */}
       {vis.reviews && (
-        <div className="w-full bg-[#F8F5FF]">
-          <ScrollReveal>
-            <ReviewsCarouselSection reviews={cmsData.reviews} />
-          </ScrollReveal>
-        </div>
+        <ScrollReveal>
+          <ReviewsCarouselSection
+            reviews={cmsData.reviews}
+            surfaceClassName={getSectionSurfaceClass(
+              sectionTones.reviews,
+              "light",
+            )}
+          />
+        </ScrollReveal>
       )}
 
       {/* 6. Embedded Order Form Section ("اطلب كتابك الآن") */}
       {vis.orderForm && (
         <section
           id="order-form-section"
-          className="w-full border-y border-[#E7DAF5] bg-gradient-to-b from-[#EFE3FF]/75 via-[#F6F0FF] to-[#EFE3FF]/75 py-16"
+          className={cn(
+            "w-full py-11 sm:py-14 lg:py-[72px]",
+            getSectionSurfaceClass(sectionTones.orderForm, "lavender"),
+          )}
         >
-          <ScrollReveal className="mx-auto flex max-w-6xl flex-col gap-8 px-4 sm:px-6 lg:px-10">
-            <div className="flex flex-col items-center gap-2 text-center">
-              <h2 className="text-[30px] leading-[1.3] font-black text-[#4B127A] sm:text-[38px] lg:text-[42px]">
-                {isAr ? "اطلب كتابك الآن" : "Order Your Book Now"}
-              </h2>
-              <div
-                aria-hidden="true"
-                className="flex items-center justify-center gap-2"
-              >
-                <span className="h-1.5 w-36 rounded-full bg-gradient-to-r from-[#FFC928]/40 via-[#FFC928] to-[#F59E0B] sm:w-44" />
-                <Pencil className="h-5 w-5 -rotate-12 text-[#F59E0B]" />
-              </div>
-              <p className="mt-1 max-w-lg text-[15px] leading-[1.75] font-bold text-[#523970] sm:text-[16px]">
-                {isAr
+          <ScrollReveal className="mx-auto flex max-w-7xl flex-col px-4 sm:px-6 lg:px-10">
+            <SectionHeading
+              title={isAr ? "اطلب كتابك الآن" : "Order Your Book Now"}
+              subtitle={
+                isAr
                   ? "املأ البيانات التالية لنفسك أو لمن تحب وسيتواصل معك فريق رقيم لتأكيد التفاصيل والشحن."
-                  : "Fill in the details below for yourself or a loved one and the Raqeem team will confirm everything."}
-              </p>
-            </div>
-
-            <OrderRequestForm
-              initialPageCount={12}
-              bookVariants={cmsData.bookVariants}
-              promotions={cmsData.promotions}
-              governorates={cmsData.governorates}
+                  : "Fill in the details below for yourself or a loved one and the Raqeem team will confirm everything."
+              }
             />
+
+            <div className="mx-auto w-full max-w-6xl">
+              <OrderRequestForm
+                initialPageCount={12}
+                bookVariants={cmsData.bookVariants}
+                promotions={cmsData.promotions}
+                governorates={cmsData.governorates}
+              />
+            </div>
           </ScrollReveal>
         </section>
       )}
 
       {/* 7. Social Media Follow Section (Admin-Managed Links) */}
-      {vis.socialFollow && (
-        <div className="w-full bg-[#F8F5FF]">
-          <ScrollReveal>
-            <SocialFollowSection
-              locale={typedLocale}
-              links={cmsData.socialLinks}
-            />
-          </ScrollReveal>
-        </div>
+      {vis.socialFollow && hasSocialLinks && (
+        <ScrollReveal>
+          <SocialFollowSection
+            locale={typedLocale}
+            links={cmsData.socialLinks}
+            surfaceClassName={getSectionSurfaceClass(
+              sectionTones.socialFollow,
+              "light",
+            )}
+          />
+        </ScrollReveal>
       )}
     </div>
   );

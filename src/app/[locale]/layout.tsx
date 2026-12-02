@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
@@ -13,6 +13,7 @@ import { SiteHeader } from "@/components/shared/site-header";
 import { SiteFooter } from "@/components/shared/site-footer";
 import { ToastProvider } from "@/components/shared/toast-provider";
 import { PublicLiveSync } from "@/components/shared/public-live-sync";
+import { PublicNavigationLoader } from "@/components/shared/public-navigation-loader";
 import {
   getAnnouncementBarContent,
   getSeoDescriptionContent,
@@ -101,6 +102,9 @@ export default async function LocaleLayout({
         <NextIntlClientProvider messages={messages}>
           <ToastProvider>
             <PublicLiveSync />
+            <Suspense fallback={null}>
+              <PublicNavigationLoader />
+            </Suspense>
             <div className="sticky top-0 z-50 w-full">
               <AnnouncementBar
                 initialEnabled={announcementBar.enabled}

@@ -3,6 +3,7 @@ import type { Locale } from "@/lib/i18n/routing";
 import type { SocialLinkRow } from "@/lib/supabase/types";
 import { RAQEEM_WHATSAPP_BASE_URL } from "@/lib/brand";
 import { WhatsAppIcon } from "./whatsapp-icon";
+import { cn } from "@/lib/utils";
 
   function SocialPillIcon({ iconKey }: { iconKey: SocialLinkRow["icon_key"] }) {
     if (iconKey === "whatsapp") {
@@ -93,9 +94,11 @@ import { WhatsAppIcon } from "./whatsapp-icon";
   export function SocialFollowSection({
     locale,
     links,
+    surfaceClassName = "section-light",
   }: {
     locale: Locale;
     links: SocialLinkRow[];
+    surfaceClassName?: string;
   }) {
     const isAr = locale === "ar";
 
@@ -119,10 +122,14 @@ import { WhatsAppIcon } from "./whatsapp-icon";
       <section
         id="social-section"
         aria-labelledby="social-banner-heading"
-        className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 lg:px-10"
+        className={cn(
+          "w-full py-11 sm:py-14 lg:py-[72px]",
+          surfaceClassName,
+        )}
       >
+        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-10">
           <div
-            className="relative overflow-hidden rounded-[28px] shadow-[0_22px_52px_-14px_rgba(120,39,108,0.42)]"
+            className="relative mx-auto max-w-6xl overflow-hidden rounded-[28px] shadow-[0_22px_52px_-14px_rgba(120,39,108,0.42)]"
             style={{
               background:
                 "linear-gradient(100deg, #A24698 0%, #963B8C 38%, #832F77 68%, #762669 100%)",
@@ -195,6 +202,7 @@ import { WhatsAppIcon } from "./whatsapp-icon";
                 </div>
               </div>
             </div>
-          </section>
+          </div>
+        </section>
           );
 }

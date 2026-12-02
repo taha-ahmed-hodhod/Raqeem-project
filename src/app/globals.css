@@ -14,9 +14,17 @@
   --color-secondary-pink: #f65c96;
   --color-secondary-pink-50: #fff0f6;
 
-  --color-bg: #f8f5ff;
+  --color-bg: #faf7ff;
   --color-surface: #ffffff;
-  --color-surface-muted: #f2eefa;
+  --color-surface-muted: #f0e7fa;
+
+  /* Unified Homepage Alternating Section & Heading Tokens */
+  --section-bg-light: #faf7ff;
+  --section-bg-lavender: #f0e7fa;
+  --section-heading-color: #40105f;
+  --section-body-color: #675575;
+  --section-accent-yellow: #ffc52f;
+  --section-surface-cream: #fffbf0;
 
   --color-text-primary: #241747;
   --color-text-secondary: #625b75;
@@ -93,6 +101,14 @@ html[lang="en"] body {
 :focus-visible {
   outline: 2px solid var(--color-primary-500);
   outline-offset: 2px;
+}
+
+.section-light {
+  background-color: var(--section-bg-light);
+}
+
+.section-lavender {
+  background-color: var(--section-bg-lavender);
 }
 
 @keyframes raqeemToastIn {
@@ -320,6 +336,80 @@ html[lang="en"] body {
 
 .raqeem-404-twinkle-delay {
   animation: raqeem404Twinkle 3.8s ease-in-out 1.1s infinite;
+}
+
+/* ================= Unified Navigation Loading Animations ================= */
+@keyframes raqeemLoadingFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes raqeemNavProgressSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.raqeem-loading-fade-in {
+  animation: raqeemLoadingFadeIn 180ms ease-out both;
+}
+
+.raqeem-nav-progress-bar {
+  animation: raqeemNavProgressSlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .raqeem-loading-fade-in,
+  .raqeem-nav-progress-bar {
+    animation: none;
+  }
+}
+
+/* ================= Unified Navigation Loading Animations ================= */
+@keyframes raqeemLoadingFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes raqeemNavProgressSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.raqeem-loading-fade-in {
+  animation: raqeemLoadingFadeIn 180ms ease-out both;
+}
+
+.raqeem-nav-progress-bar {
+  animation: raqeemNavProgressSlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .raqeem-loading-fade-in,
+  .raqeem-nav-progress-bar {
+    animation: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

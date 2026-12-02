@@ -1,9 +1,12 @@
 import type { Locale } from "@/lib/i18n/routing";
 import type { PromotionRow } from "@/lib/supabase/types";
+import { SectionHeading } from "@/components/shared/section-heading";
+import { cn } from "@/lib/utils";
 
 interface WhyRaqeemBookSectionProps {
   locale: Locale;
   promotions: PromotionRow[];
+  surfaceClassName?: string;
   copy: {
     title: string;
     subtitle: string;
@@ -145,6 +148,7 @@ function FeatureRow({ item }: { item: FeatureRowItem }) {
 export function WhyRaqeemBookSection({
   locale,
   promotions,
+  surfaceClassName = "section-lavender",
   copy,
 }: WhyRaqeemBookSectionProps) {
   const familyDiscountDesc = formatFamilyDiscountsDescription(
@@ -206,10 +210,13 @@ export function WhyRaqeemBookSection({
   return (
     <section
       id="why-raqeem-section"
-      className="relative w-full overflow-hidden border-y border-[#E6D8F6] bg-[#F1E7FC] py-12 sm:py-16 lg:py-20"
+      className={cn(
+        "relative w-full overflow-hidden py-11 sm:py-14 lg:py-[72px]",
+        surfaceClassName,
+      )}
       style={{
         backgroundImage:
-          "radial-gradient(rgba(130, 88, 198, 0.08) 1px, transparent 1px), radial-gradient(rgba(255, 255, 255, 0.55) 1px, transparent 1px)",
+          "radial-gradient(rgba(130, 88, 198, 0.06) 1px, transparent 1px), radial-gradient(rgba(255, 255, 255, 0.45) 1px, transparent 1px)",
         backgroundSize: "24px 24px",
         backgroundPosition: "0 0, 12px 12px",
       }}
@@ -292,56 +299,9 @@ export function WhyRaqeemBookSection({
         </g>
       </svg>
 
-      <div className="relative z-10 mx-auto max-w-6xl px-3.5 sm:px-6 lg:px-8">
-        {/* ================= Heading Above Open Coloring Book ================= */}
-        <div className="mx-auto mb-8 flex max-w-2xl flex-col items-center text-center sm:mb-10">
-          <div className="flex items-center justify-center gap-2 sm:gap-3">
-            {/* Yellow Crayon Rays on Start */}
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 28"
-              className="hidden h-6 w-5 shrink-0 sm:block"
-            >
-              <line x1="4" y1="6" x2="18" y2="11" stroke="#FFC928" strokeWidth="3.5" strokeLinecap="round" />
-              <line x1="2" y1="14" x2="16" y2="15" stroke="#FFC928" strokeWidth="3.5" strokeLinecap="round" />
-              <line x1="6" y1="22" x2="18" y2="19" stroke="#FFC928" strokeWidth="3.5" strokeLinecap="round" />
-            </svg>
-
-            <h2 className="text-[24px] leading-[1.35] font-black text-[#43158C] sm:text-[32px] lg:text-[38px]">
-              {copy.title}
-            </h2>
-
-            {/* Yellow Crayon Rays on End */}
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 28"
-              className="hidden h-6 w-5 shrink-0 -scale-x-100 sm:block"
-            >
-              <line x1="4" y1="6" x2="18" y2="11" stroke="#FFC928" strokeWidth="3.5" strokeLinecap="round" />
-              <line x1="2" y1="14" x2="16" y2="15" stroke="#FFC928" strokeWidth="3.5" strokeLinecap="round" />
-              <line x1="6" y1="22" x2="18" y2="19" stroke="#FFC928" strokeWidth="3.5" strokeLinecap="round" />
-            </svg>
-          </div>
-
-          {/* Hand-drawn Yellow Crayon Underline */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 280 14"
-            className="mt-1.5 h-3 w-52 sm:w-72"
-          >
-            <path
-              d="M 6,9.5 C 84,4.5 192,4 274,8.5"
-              fill="none"
-              stroke="#FFC928"
-              strokeWidth="6"
-              strokeLinecap="round"
-            />
-          </svg>
-
-          <p className="mt-2.5 text-[15.5px] leading-[1.65] font-bold text-[#4F3B6D] sm:text-[18px]">
-            {copy.subtitle}
-          </p>
-        </div>
+      <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
+        {/* ================= Unified Heading Above Open Coloring Book ================= */}
+        <SectionHeading title={copy.title} subtitle={copy.subtitle} />
 
         {/* ================= Open Coloring Book Spread ================= */}
         <div className="relative mx-auto max-w-[1060px]">

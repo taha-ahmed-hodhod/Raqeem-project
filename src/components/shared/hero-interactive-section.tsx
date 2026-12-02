@@ -14,6 +14,7 @@ interface HeroInteractiveSectionProps {
   titleOverride?: string;
   subtitleOverride?: string;
   heroImageUrl?: string;
+  surfaceClassName?: string;
 }
 
 const DEFAULT_HERO_IMAGE = "/images/stitch/hero-main.png";
@@ -23,6 +24,7 @@ export function HeroInteractiveSection({
   titleOverride,
   subtitleOverride,
   heroImageUrl,
+  surfaceClassName = "section-light",
 }: HeroInteractiveSectionProps) {
   const locale = useLocale() as Locale;
   const isAr = locale === "ar";
@@ -55,14 +57,19 @@ export function HeroInteractiveSection({
       : "From their photo and name, we craft an adventure they color by hand.");
 
   return (
-    <div className="relative w-full overflow-hidden bg-gradient-to-b from-[#EDE1FF] via-[#F3EAFF] to-[#F8F5FF]">
+    <div
+      className={cn(
+        "relative w-full overflow-hidden",
+        surfaceClassName,
+      )}
+    >
       {/* Subtle paper-texture ambient light */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-70"
+        className="pointer-events-none absolute inset-0 opacity-60"
         style={{
           backgroundImage:
-            "radial-gradient(circle at 22% 35%, rgba(255,255,255,0.6) 0%, transparent 52%), radial-gradient(circle at 80% 70%, rgba(255,255,255,0.45) 0%, transparent 48%)",
+            "radial-gradient(circle at 22% 35%, rgba(255,255,255,0.65) 0%, transparent 52%), radial-gradient(circle at 80% 70%, rgba(240,231,250,0.55) 0%, transparent 48%)",
         }}
       />
 
@@ -70,15 +77,15 @@ export function HeroInteractiveSection({
       <svg
         aria-hidden="true"
         viewBox="0 0 320 120"
-        className="pointer-events-none absolute top-0 right-0 z-0 h-auto w-[135px] drop-shadow-[0_6px_12px_rgba(116,74,178,0.12)] sm:w-[215px] lg:w-[300px]"
+        className="pointer-events-none absolute top-0 right-0 z-0 h-auto w-[135px] drop-shadow-[0_6px_12px_rgba(116,74,178,0.08)] sm:w-[215px] lg:w-[300px]"
       >
         <path
           d="M 320,0 L 320,96 C 296,104 268,94 256,74 C 236,92 200,90 184,68 C 162,82 128,74 118,50 C 94,58 64,46 58,22 C 42,26 24,18 16,0 Z"
-          fill="#FAF5FF"
+          fill="#EFE4FC"
         />
         <path
           d="M 320,0 L 320,82 C 298,88 274,80 264,62 C 246,76 216,74 202,56 C 182,68 152,62 142,42 C 122,48 96,38 90,18 C 76,22 60,14 54,0 Z"
-          fill="#F4EBFF"
+          fill="#E7D8FA"
           opacity="0.7"
         />
       </svg>
@@ -87,15 +94,15 @@ export function HeroInteractiveSection({
       <svg
         aria-hidden="true"
         viewBox="0 0 320 120"
-        className="pointer-events-none absolute top-0 left-0 z-0 h-auto w-[135px] drop-shadow-[0_6px_12px_rgba(116,74,178,0.12)] sm:w-[215px] lg:w-[300px]"
+        className="pointer-events-none absolute top-0 left-0 z-0 h-auto w-[135px] drop-shadow-[0_6px_12px_rgba(116,74,178,0.08)] sm:w-[215px] lg:w-[300px]"
       >
         <path
           d="M 0,0 L 0,96 C 24,104 52,94 64,74 C 84,92 120,90 136,68 C 158,82 192,74 202,50 C 226,58 256,46 262,22 C 278,26 296,18 304,0 Z"
-          fill="#FAF5FF"
+          fill="#EFE4FC"
         />
         <path
           d="M 0,0 L 0,82 C 22,88 46,80 56,62 C 74,76 104,74 118,56 C 138,68 168,62 178,42 C 198,48 224,38 230,18 C 244,22 260,14 266,0 Z"
-          fill="#F4EBFF"
+          fill="#E7D8FA"
           opacity="0.7"
         />
       </svg>
@@ -103,7 +110,7 @@ export function HeroInteractiveSection({
       {/* Hero Content Container */}
       <section
         id="hero-section"
-        className="relative z-10 mx-auto max-w-7xl px-5 pt-10 pb-14 sm:px-8 sm:pt-12 lg:px-10 lg:py-16"
+        className="relative z-10 mx-auto max-w-7xl px-4 py-11 sm:px-6 sm:py-14 lg:px-10 lg:py-[72px]"
       >
         <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
           {/* Column 1 (RTL Right on Desktop, Below image on Mobile): Headline, Subtitle, 12/24 Pills, CTA & Portfolio Link */}

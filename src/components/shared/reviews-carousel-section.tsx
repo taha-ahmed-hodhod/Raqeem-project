@@ -14,13 +14,13 @@ import {
   ArrowRight,
   Loader2,
   MessageSquareText,
-  Sparkles,
   Star,
   X,
 } from "lucide-react";
 import type { Locale } from "@/lib/i18n/routing";
 import type { CustomerReviewRow } from "@/lib/supabase/types";
 import { useToast } from "./toast-provider";
+import { SectionHeading } from "@/components/shared/section-heading";
 import { submitCustomerReviewAction } from "@/features/reviews/actions";
 import { getReviewAvatar } from "@/features/reviews/avatars";
 import { cn } from "@/lib/utils";
@@ -29,6 +29,7 @@ const MAX_REVIEW_COMMENT_LENGTH = 160;
 
 interface ReviewsCarouselSectionProps {
   reviews: CustomerReviewRow[];
+  surfaceClassName?: string;
 }
 
 function StorybookReviewCardInner({
@@ -121,6 +122,7 @@ function StorybookReviewCardInner({
 
 export function ReviewsCarouselSection({
   reviews,
+  surfaceClassName = "section-light",
 }: ReviewsCarouselSectionProps) {
   const locale = useLocale() as Locale;
   const isAr = locale === "ar";
@@ -586,34 +588,21 @@ export function ReviewsCarouselSection({
     <section
       id="testimonials-section"
       aria-labelledby="testimonials-heading"
-      className="relative overflow-hidden py-16 md:py-22"
+      className={cn(
+        "relative w-full overflow-hidden py-11 sm:py-14 lg:py-[72px]",
+        surfaceClassName,
+      )}
     >
-      <div className="mx-auto flex max-w-6xl flex-col items-center px-5 lg:px-10">
-        {/* Centered Storybook Section Heading */}
-        <div className="mb-8 flex flex-col items-center text-center sm:mb-10">
-          <div className="flex items-center justify-center gap-3">
-            <Sparkles
-              className="h-6 w-6 shrink-0 text-[#FFC928]"
-              aria-hidden="true"
-            />
-            <h2
-              id="testimonials-heading"
-              className="text-[28px] leading-[1.3] font-extrabold text-[#3B126E] sm:text-[36px] lg:text-[40px]"
-            >
-              {isAr
-                ? "آراء حقيقية من عائلة رقيم"
-                : "What Families Say About Raqeem"}
-            </h2>
-            <Sparkles
-              className="h-6 w-6 shrink-0 text-[#F65C96]"
-              aria-hidden="true"
-            />
-          </div>
-          <div
-            aria-hidden="true"
-            className="mt-2.5 h-1.5 w-36 rounded-full bg-gradient-to-r from-[#C7A6F5] via-[#6324C5] to-[#F65C96] opacity-75"
-          />
-        </div>
+      <div className="mx-auto flex max-w-7xl flex-col items-center px-4 sm:px-6 lg:px-10">
+        {/* Unified Section Heading */}
+        <SectionHeading
+          id="testimonials-heading"
+          title={
+            isAr
+              ? "آراء حقيقية من عائلة رقيم"
+              : "What Families Say About Raqeem"
+          }
+        />
 
         {/* Continuous 3-Card Stage (every review stays mounted by key={review.id} for 450ms physical glide) */}
         {activeReview ? (

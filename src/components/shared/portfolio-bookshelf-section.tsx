@@ -14,6 +14,7 @@ import type { Locale } from "@/lib/i18n/routing";
 import type { PortfolioShowcaseItem } from "@/features/portfolio/portfolio-data";
 import { BookCoverFrame, WoodenShelfPlank } from "./portfolio-book-frame";
 import { PortfolioCaseStudyModal } from "./portfolio-case-study-modal";
+import { SectionHeading } from "@/components/shared/section-heading";
 import { cn } from "@/lib/utils";
 
 interface PortfolioBookshelfSectionProps {
@@ -285,99 +286,11 @@ export function PortfolioBookshelfSection({
         <polygon points="106,33 134,14 104,40" fill="#F2B21B" />
       </svg>
 
-      {/* Section Heading: "أبطال من عالم رقيم" + Organic Golden Crayon Underline */}
-      <div className="relative z-10 mb-8 flex flex-col items-center text-center sm:mb-10">
-        <div className="flex items-center justify-center gap-3">
-          {/* Tiny yellow rays on start */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 28"
-            className="h-6 w-5 shrink-0"
-          >
-            <line
-              x1="4"
-              y1="6"
-              x2="18"
-              y2="11"
-              stroke="#FFC928"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-            />
-            <line
-              x1="2"
-              y1="14"
-              x2="16"
-              y2="15"
-              stroke="#FFC928"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-            />
-            <line
-              x1="6"
-              y1="22"
-              x2="18"
-              y2="19"
-              stroke="#FFC928"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-            />
-          </svg>
-
-          <h2 className="text-[28px] leading-[1.3] font-black text-[#43158C] sm:text-[38px] lg:text-[42px]">
-            {isAr ? "أبطال من عالم رقيم" : "Heroes from Raqeem's World"}
-          </h2>
-
-          {/* Tiny yellow rays on end */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 28"
-            className="h-6 w-5 shrink-0 -scale-x-100"
-          >
-            <line
-              x1="4"
-              y1="6"
-              x2="18"
-              y2="11"
-              stroke="#FFC928"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-            />
-            <line
-              x1="2"
-              y1="14"
-              x2="16"
-              y2="15"
-              stroke="#FFC928"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-            />
-            <line
-              x1="6"
-              y1="22"
-              x2="18"
-              y2="19"
-              stroke="#FFC928"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-            />
-          </svg>
-        </div>
-
-        {/* Organic Hand-Drawn Yellow Crayon Underline */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 240 16"
-          className="mt-1.5 h-3.5 w-48 sm:w-60"
-        >
-          <path
-            d="M 6,11 C 68,5 162,4 234,9"
-            fill="none"
-            stroke="#FFC928"
-            strokeWidth="6.5"
-            strokeLinecap="round"
-          />
-        </svg>
-      </div>
+      {/* Unified Section Heading: "أبطال من عالم رقيم" */}
+      <SectionHeading
+        title={isAr ? "أبطال من عالم رقيم" : "Heroes from Raqeem's World"}
+        className="relative z-10"
+      />
 
       {/* ================= DESKTOP: Connected 3-Arch Carved Lavender Storybook Library ================= */}
       <div className={cn("hidden w-full md:block", desktopGridClass)}>
