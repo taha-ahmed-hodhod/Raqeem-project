@@ -37,13 +37,15 @@ import { AdminNewOrderToastWatcher } from "./admin-new-order-toast";
 interface AdminShellProps {
   children: React.ReactNode;
   adminEmail: string | null;
+  adminDisplayName?: string;
+  adminAvatarUrl?: string;
   newOrdersCount: number;
   unreadNotificationsCount: number;
   recentNotifications?: AdminNotificationRow[];
 }
 
-const ADMIN_DISPLAY_NAME = "Eng. Taha";
-const ADMIN_AVATAR_SRC = "/images/review-avatar-boy-glasses.png";
+const DEFAULT_ADMIN_DISPLAY_NAME = "Eng. Taha";
+const DEFAULT_ADMIN_AVATAR_SRC = "/images/review-avatar-boy-glasses.png";
 
 const ADMIN_NAV_ITEMS = [
   {
@@ -109,6 +111,8 @@ const ADMIN_NAV_ITEMS = [
 export function AdminShell({
   children,
   adminEmail,
+  adminDisplayName = DEFAULT_ADMIN_DISPLAY_NAME,
+  adminAvatarUrl = DEFAULT_ADMIN_AVATAR_SRC,
   newOrdersCount,
   unreadNotificationsCount,
   recentNotifications = [],
@@ -131,6 +135,18 @@ export function AdminShell({
     setLiveUnreadCount(unreadNotificationsCount);
   }
 
+  const [liveDisplayName, setLiveDisplayName] = useState(adminDisplayName);
+  const [liveAvatarUrl, setLiveAvatarUrl] = useState(adminAvatarUrl);
+  const [prevProfileKey, setPrevProfileKey] = useState(
+    `${adminDisplayName}|${adminAvatarUrl}`,
+  );
+  const nextProfileKey = `${adminDisplayName}|${adminAvatarUrl}`;
+  if (nextProfileKey !== prevProfileKey) {
+    setPrevProfileKey(nextProfileKey);
+    setLiveDisplayName(adminDisplayName);
+    setLiveAvatarUrl(adminAvatarUrl);
+  }
+
   useEffect(() => {
     const handleNotifsUpdated = (event: Event) => {
       const detail = (event as CustomEvent<{ unreadCount?: number }>).detail;
@@ -138,11 +154,27 @@ export function AdminShell({
         setLiveUnreadCount(Math.max(0, detail.unreadCount));
       }
     };
+    const handleProfileUpdated = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ displayName?: string; avatarUrl?: string }>
+      ).detail;
+      if (typeof detail?.displayName === "string" && detail.displayName.trim()) {
+        setLiveDisplayName(detail.displayName.trim());
+      }
+      if (typeof detail?.avatarUrl === "string" && detail.avatarUrl.trim()) {
+        setLiveAvatarUrl(detail.avatarUrl.trim());
+      }
+    };
     window.addEventListener("raqeem:notifications-updated", handleNotifsUpdated);
+    window.addEventListener("raqeem:admin-profile-updated", handleProfileUpdated);
     return () => {
       window.removeEventListener(
         "raqeem:notifications-updated",
         handleNotifsUpdated,
+      );
+      window.removeEventListener(
+        "raqeem:admin-profile-updated",
+        handleProfileUpdated,
       );
     };
   }, []);
@@ -597,14 +629,14 @@ export function AdminShell({
                 }}
                 aria-expanded={accountMenuOpen}
                 aria-haspopup="menu"
-                aria-label={`${ADMIN_DISPLAY_NAME} — قائمة الحساب`}
+                aria-label={`${liveDisplayName} — قائمة الحساب`}
                 className="flex cursor-pointer items-center gap-2.5 rounded-full py-1 ps-1 pe-1 transition-colors hover:bg-[#F6F0FF] sm:pe-2.5"
               >
                 <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border-2 border-[#D9C2F7] bg-[#F3EAFF] shadow-2xs">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={ADMIN_AVATAR_SRC}
-                    alt={ADMIN_DISPLAY_NAME}
+                    src={liveAvatarUrl}
+                    alt={liveDisplayName}
                     className="h-full w-full object-cover"
                   />
                 </div>
@@ -614,7 +646,7 @@ export function AdminShell({
                   className="hidden flex-col items-start text-left sm:flex"
                 >
                   <span className="text-[13.5px] leading-tight font-extrabold text-[#241747]">
-                    {ADMIN_DISPLAY_NAME}
+                    {liveDisplayName}
                   </span>
                   {adminEmail && (
                     <span className="max-w-[175px] truncate text-[11px] font-medium text-[#625B75]">
@@ -640,14 +672,14 @@ export function AdminShell({
                     <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full border-2 border-[#D9C2F7] bg-[#F3EAFF]">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={ADMIN_AVATAR_SRC}
-                        alt={ADMIN_DISPLAY_NAME}
+                        src={liveAvatarUrl}
+                        alt={liveDisplayName}
                         className="h-full w-full object-cover"
                       />
                     </div>
                     <div dir="ltr" className="min-w-0 flex-1 text-left">
                       <p className="truncate text-sm font-extrabold text-[#241747]">
-                        {ADMIN_DISPLAY_NAME}
+                        {liveDisplayName}
                       </p>
                       {adminEmail && (
                         <p className="truncate text-xs font-medium text-[#625B75]">

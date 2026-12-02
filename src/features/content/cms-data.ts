@@ -1,6 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
 import { getPublicEnv } from "@/lib/env";
 import { RAQEEM_WHATSAPP_LOCAL } from "@/lib/brand";
+import {
+  DEFAULT_HOME_SECTION_VISIBILITY,
+  normalizeHomeSectionVisibility,
+  type HomeSectionVisibility,
+} from "@/features/settings/section-visibility";
 import type {
   BookVariantRow,
   CustomerReviewRow,
@@ -51,6 +56,7 @@ export interface PublicCatalogAndCmsData {
   reviews: CustomerReviewRow[];
   socialLinks: SocialLinkRow[];
   posterPopup: PosterPopupSettings;
+  sectionVisibility: HomeSectionVisibility;
   contactSettings: {
     whatsappNumber: string | null;
     phoneNumber: string | null;
@@ -237,6 +243,7 @@ export async function getPublicCatalogAndCmsData(): Promise<PublicCatalogAndCmsD
       buttonTextEn: "Order Your Book Now",
       buttonUrl: "/ar/order",
     },
+    sectionVisibility: { ...DEFAULT_HOME_SECTION_VISIBILITY },
     contactSettings: {
       whatsappNumber: RAQEEM_WHATSAPP_LOCAL,
       phoneNumber: RAQEEM_WHATSAPP_LOCAL,
@@ -366,6 +373,9 @@ export async function getPublicCatalogAndCmsData(): Promise<PublicCatalogAndCmsD
 
     const contactSettings = { ...fallback.contactSettings };
     const posterPopup: PosterPopupSettings = { ...fallback.posterPopup };
+    let sectionVisibility: HomeSectionVisibility = {
+      ...DEFAULT_HOME_SECTION_VISIBILITY,
+    };
     if (settingsRes.data) {
       for (const row of settingsRes.data as Array<{
         key: string;
@@ -398,6 +408,9 @@ export async function getPublicCatalogAndCmsData(): Promise<PublicCatalogAndCmsD
                 posterPopup.buttonUrl = row.value.buttonUrl.trim();
               }
             }
+            if (row.key === "section_visibility" && row.value) {
+              sectionVisibility = normalizeHomeSectionVisibility(row.value);
+            }
           }
         }
 
@@ -421,6 +434,7 @@ export async function getPublicCatalogAndCmsData(): Promise<PublicCatalogAndCmsD
           reviews,
           socialLinks,
           posterPopup,
+          sectionVisibility,
           contactSettings,
         };
       } catch {

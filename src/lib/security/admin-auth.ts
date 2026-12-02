@@ -7,10 +7,15 @@ export type AdminDenialReason =
   | "not_project_admin"
   | "rpc_error";
 
+export const DEFAULT_ADMIN_DISPLAY_NAME = "Eng. Taha";
+export const DEFAULT_ADMIN_AVATAR_URL = "/images/review-avatar-boy-glasses.png";
+
 export interface AdminAccessResult {
   authorized: boolean;
   userId: string | null;
   email: string | null;
+  displayName: string;
+  avatarUrl: string;
   reason?: AdminDenialReason;
 }
 
@@ -27,7 +32,13 @@ export class UnauthorizedAdminError extends Error {
 export interface AdminCheckClient {
   auth: {
     getUser: () => PromiseLike<{
-      data: { user: { id: string; email?: string | null } | null };
+      data: {
+        user: {
+          id: string;
+          email?: string | null;
+          user_metadata?: Record<string, unknown> | null;
+        } | null;
+      };
       error: unknown;
     }>;
   };
@@ -54,12 +65,23 @@ export async function evaluateAdminAccess(
       authorized: false,
       userId: null,
       email: null,
+      displayName: DEFAULT_ADMIN_DISPLAY_NAME,
+      avatarUrl: DEFAULT_ADMIN_AVATAR_URL,
       reason: "unauthenticated",
     };
   }
 
   const user = authData.user;
   const userEmail = user.email?.toLowerCase().trim() ?? null;
+  const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+  const displayName =
+    typeof meta.display_name === "string" && meta.display_name.trim()
+      ? meta.display_name.trim()
+      : DEFAULT_ADMIN_DISPLAY_NAME;
+  const avatarUrl =
+    typeof meta.avatar_url === "string" && meta.avatar_url.trim()
+      ? meta.avatar_url.trim()
+      : DEFAULT_ADMIN_AVATAR_URL;
 
   if (
     allowedEmail &&
@@ -69,6 +91,8 @@ export async function evaluateAdminAccess(
       authorized: false,
       userId: user.id,
       email: userEmail,
+      displayName,
+      avatarUrl,
       reason: "email_not_allowlisted",
     };
   }
@@ -81,6 +105,8 @@ export async function evaluateAdminAccess(
       authorized: false,
       userId: user.id,
       email: userEmail,
+      displayName,
+      avatarUrl,
       reason: "rpc_error",
     };
   }
@@ -90,6 +116,8 @@ export async function evaluateAdminAccess(
       authorized: false,
       userId: user.id,
       email: userEmail,
+      displayName,
+      avatarUrl,
       reason: "not_project_admin",
     };
   }
@@ -98,6 +126,8 @@ export async function evaluateAdminAccess(
     authorized: true,
     userId: user.id,
     email: userEmail,
+    displayName,
+    avatarUrl,
   };
 }
 

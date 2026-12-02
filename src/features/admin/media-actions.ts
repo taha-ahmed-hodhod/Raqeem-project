@@ -99,7 +99,7 @@ export async function uploadPublicSiteMediaAction(
   }
 
   const folderRaw = String(formData.get("folder") ?? "general");
-  const folder = ["hero", "portfolio", "poster"].includes(folderRaw)
+  const folder = ["hero", "portfolio", "poster", "avatar"].includes(folderRaw)
     ? folderRaw
     : "general";
 

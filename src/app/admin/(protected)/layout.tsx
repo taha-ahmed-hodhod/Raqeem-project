@@ -29,6 +29,8 @@ export default async function ProtectedAdminLayout({
   return (
     <AdminShell
       adminEmail={access.email}
+      adminDisplayName={access.displayName}
+      adminAvatarUrl={access.avatarUrl}
       newOrdersCount={counts.stageCounts.new}
       unreadNotificationsCount={counts.unreadNotificationsCount}
       recentNotifications={recentNotifications}
