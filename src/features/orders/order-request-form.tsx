@@ -37,6 +37,11 @@ import {
   submitOrderRequestAction,
   uploadChildPhotoAction,
 } from "@/features/orders/actions";
+import {
+  createDeduplicationEventId,
+  trackRaqeemEvent,
+} from "@/features/analytics/tracker";
+import { getOrderAttributionPayload } from "@/features/analytics/utm-store";
 import { compressImageForUpload } from "@/lib/image-compression";
 import { getRaqeemWhatsAppUrl } from "@/lib/brand";
 import { cn } from "@/lib/utils";
@@ -229,6 +234,7 @@ export function OrderRequestForm({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formErrors, setFormErrors] = useState<string[]>([]);
+  const formStartedRef = useRef(false);
 
   const variant12 = bookVariants.find((v) => v.page_count === 12);
   const variant24 = bookVariants.find((v) => v.page_count === 24);
@@ -351,6 +357,10 @@ export function OrderRequestForm({
       ...prev,
       createEmptyBookItem(defaultActivePageCount, nextId),
     ]);
+    trackRaqeemEvent("add_another_book", {
+      total_books_count: items.length + 1,
+      page_locale: locale,
+    });
   }
 
   function handleRemoveChildBook(clientId: string) {
@@ -610,6 +620,16 @@ export function OrderRequestForm({
     setDepositNotice(null);
     setIsSubmitting(true);
 
+    const metaEventId = createDeduplicationEventId("lead");
+    const totalBookCount = items.reduce((sum, item) => sum + item.quantity, 0);
+
+    trackRaqeemEvent("begin_checkout", {
+      currency: "EGP",
+      value: pricingEstimate.booksTotalEgp,
+      num_items: totalBookCount,
+      page_locale: locale,
+    });
+
     try {
       const submitter = customSubmitHandler ?? submitOrderRequestAction;
       const result = await submitter({
@@ -642,6 +662,9 @@ export function OrderRequestForm({
         notes: generalNotes.trim() || undefined,
         depositSelectedEgp: effectiveDepositEgp!,
         consentAccepted: true,
+        attribution: getOrderAttributionPayload(),
+        metaEventId,
+        locale,
         honeypot,
       });
 
@@ -661,6 +684,21 @@ export function OrderRequestForm({
         setIsSubmitting(false);
         return;
       }
+
+      // Record primary conversion ONLY after server confirms durable save (deduplicated by order reference)
+      trackRaqeemEvent(
+        "generate_lead",
+        {
+          currency: "EGP",
+          value: result.snapshot.booksTotalPiastres / 100,
+          num_items: totalBookCount,
+          page_locale: locale,
+        },
+        {
+          eventId: metaEventId,
+          dedupeKey: result.reference,
+        },
+      );
 
       try {
         sessionStorage.removeItem("raqeem_order_draft_v1");
@@ -867,6 +905,12 @@ export function OrderRequestForm({
   return (
     <form
       onSubmit={handleSubmit}
+      onFocusCapture={() => {
+        if (!formStartedRef.current) {
+          formStartedRef.current = true;
+          trackRaqeemEvent("form_start", { page_locale: locale });
+        }
+      }}
       noValidate
       className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-7"
     >

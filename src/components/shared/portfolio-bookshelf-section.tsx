@@ -15,6 +15,7 @@ import type { PortfolioShowcaseItem } from "@/features/portfolio/portfolio-data"
 import { BookCoverFrame, WoodenShelfPlank } from "./portfolio-book-frame";
 import { PortfolioCaseStudyModal } from "./portfolio-case-study-modal";
 import { SectionHeading } from "@/components/shared/section-heading";
+import { trackRaqeemEvent } from "@/features/analytics/tracker";
 import { cn } from "@/lib/utils";
 
 interface PortfolioBookshelfSectionProps {
@@ -185,8 +186,13 @@ export function PortfolioBookshelfSection({
     (item: PortfolioShowcaseItem, el: HTMLElement | null) => {
       triggerRef.current = el;
       setSelectedItem(item);
+      trackRaqeemEvent("view_book_story", {
+        item_id: item.slug || item.id,
+        content_type: "coloring_book_story",
+        page_locale: locale,
+      });
     },
-    [],
+    [locale],
   );
 
   function handleTouchStart(e: React.TouchEvent<HTMLDivElement>) {

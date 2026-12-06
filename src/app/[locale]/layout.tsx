@@ -14,10 +14,19 @@ import { SiteFooter } from "@/components/shared/site-footer";
 import { ToastProvider } from "@/components/shared/toast-provider";
 import { PublicLiveSync } from "@/components/shared/public-live-sync";
 import { PublicNavigationLoader } from "@/components/shared/public-navigation-loader";
+import { MarketingScripts } from "@/components/shared/marketing-scripts";
+import { CookieConsentBanner } from "@/components/shared/cookie-consent-banner";
 import {
   getAnnouncementBarContent,
   getSeoDescriptionContent,
 } from "@/features/content/cms-data";
+import {
+  buildOrganizationJsonLd,
+  buildPublicPageMetadata,
+  buildWebsiteJsonLd,
+  DEFAULT_SEO_COPY,
+} from "@/lib/seo";
+import { JsonLdScript } from "@/components/shared/json-ld";
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -42,12 +51,26 @@ export async function generateMetadata({
     getSeoDescriptionContent(),
   ]);
 
-  const resolvedDescription =
-    (locale === "ar" ? seoDescription.ar : seoDescription.en) || t("description");
+  const descriptionAr =
+    seoDescription.ar?.trim() || DEFAULT_SEO_COPY.ar.description || t("description");
+  const descriptionEn =
+    seoDescription.en?.trim() || DEFAULT_SEO_COPY.en.description || t("description");
+
+  const baseMeta = buildPublicPageMetadata({
+    locale: locale as Locale,
+    path: "",
+    titleAr: DEFAULT_SEO_COPY.ar.title,
+    titleEn: DEFAULT_SEO_COPY.en.title,
+    descriptionAr,
+    descriptionEn,
+    indexable: true,
+  });
+
+  const googleSiteVerification =
+    process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim();
 
   return {
-    title: t("title"),
-    description: resolvedDescription,
+    ...baseMeta,
     manifest: "/manifest.webmanifest",
     icons: {
       icon: "/icons/admin-icon-192.png",
@@ -58,13 +81,13 @@ export async function generateMetadata({
       statusBarStyle: "default",
       title: locale === "ar" ? "رقيم" : "Raqeem",
     },
-    alternates: {
-      canonical: `/${locale}`,
-      languages: {
-        ar: "/ar",
-        en: "/en",
-      },
-    },
+    ...(googleSiteVerification
+      ? {
+          verification: {
+            google: googleSiteVerification,
+          },
+        }
+      : {}),
   };
 }
 
@@ -99,12 +122,16 @@ export default async function LocaleLayout({
         suppressHydrationWarning
         className="flex min-h-dvh flex-col bg-[#F8F5FF] text-[#1e182e] antialiased"
       >
+        <JsonLdScript data={buildOrganizationJsonLd()} />
+        <JsonLdScript data={buildWebsiteJsonLd(locale as Locale)} />
         <NextIntlClientProvider messages={messages}>
           <ToastProvider>
             <PublicLiveSync />
             <Suspense fallback={null}>
               <PublicNavigationLoader />
+              <MarketingScripts />
             </Suspense>
+            <CookieConsentBanner />
             <div className="sticky top-0 z-50 w-full">
               <AnnouncementBar
                 initialEnabled={announcementBar.enabled}

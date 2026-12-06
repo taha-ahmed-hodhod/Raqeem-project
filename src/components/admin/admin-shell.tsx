@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BarChart3,
   Bell,
   CheckCheck,
   ChevronDown,
@@ -59,6 +60,11 @@ const ADMIN_NAV_ITEMS = [
     label: "الطلبات وإدارة الإنتاج",
     icon: Package,
     badgeKey: "newOrders" as const,
+  },
+  {
+    href: "/admin/analytics",
+    label: "الإحصائيات والتسويق",
+    icon: BarChart3,
   },
   {
     href: "/admin/portfolio",

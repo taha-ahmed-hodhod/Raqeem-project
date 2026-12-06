@@ -1,18 +1,38 @@
 import type { MetadataRoute } from "next";
-import { getPublicEnv } from "@/lib/env";
+import { getCanonicalSiteUrl, isNonProductionDeployment } from "@/lib/seo";
 
 export default function robots(): MetadataRoute.Robots {
-  const { NEXT_PUBLIC_APP_URL } = getPublicEnv();
-  const baseUrl = NEXT_PUBLIC_APP_URL.replace(/\/+$/, "");
+  const baseUrl = getCanonicalSiteUrl();
+
+  // Never allow indexing on Vercel Preview or Development environments
+  if (isNonProductionDeployment()) {
+    return {
+      rules: [
+        {
+          userAgent: "*",
+          disallow: "/",
+        },
+      ],
+    };
+  }
 
   return {
     rules: [
       {
         userAgent: "*",
-        allow: ["/ar", "/en"],
-        disallow: ["/admin", "/admin/", "/api/", "/ar/order/success", "/en/order/success"],
+        allow: ["/ar", "/en", "/og/"],
+        disallow: [
+          "/admin",
+          "/admin/",
+          "/api/",
+          "/ar/order/success",
+          "/en/order/success",
+          "/ar/track",
+          "/en/track",
+        ],
       },
     ],
     sitemap: `${baseUrl}/sitemap.xml`,
+    host: baseUrl,
   };
 }

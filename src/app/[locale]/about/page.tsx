@@ -1,7 +1,28 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { BookOpen, MessageCircle, Send, ShieldCheck } from "lucide-react";
 import { Link } from "@/lib/i18n/navigation";
+import type { Locale } from "@/lib/i18n/routing";
+import { buildPublicPageMetadata } from "@/lib/seo";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  return buildPublicPageMetadata({
+    locale: locale as Locale,
+    path: "/about",
+    titleAr: "من نحن | رقيم — كتب تلوين مخصصة للأطفال",
+    titleEn: "About Us | Raqeem — Personalized Children's Coloring Books",
+    descriptionAr:
+      "تعرّف على قصة رقيم وكيف نحول صورة طفلك واهتماماته إلى كتاب تلوين مطبوع مخصص بالكامل في مصر.",
+    descriptionEn:
+      "Discover Raqeem's story and how we transform your child's photo and interests into a personalized printed coloring book in Egypt.",
+  });
+}
 
 export default async function AboutPage({
   params,

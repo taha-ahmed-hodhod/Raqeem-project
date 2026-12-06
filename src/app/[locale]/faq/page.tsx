@@ -1,10 +1,31 @@
+import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Send } from "lucide-react";
 import { Link } from "@/lib/i18n/navigation";
+import type { Locale } from "@/lib/i18n/routing";
 import { getPublicCatalogAndCmsData } from "@/features/content/cms-data";
 import { FaqAccordion } from "@/components/shared/faq-accordion";
+import { buildPublicPageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  return buildPublicPageMetadata({
+    locale: locale as Locale,
+    path: "/faq",
+    titleAr: "الأسئلة الشائعة | رقيم",
+    titleEn: "Frequently Asked Questions | Raqeem",
+    descriptionAr:
+      "إجابات واضحة حول طريقة تصميم وطباعة كتب التلوين المخصصة ومدة التوصيل وخصوصية صور الأطفال في رقيم.",
+    descriptionEn:
+      "Clear answers about personalized coloring book design, printing, delivery times, and child photo privacy at Raqeem.",
+  });
+}
 
 export default async function FaqPage({
   params,

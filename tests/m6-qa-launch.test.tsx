@@ -105,7 +105,7 @@ describe("M6 — QA, Admin-Only PWA, SEO & Launch Readiness", () => {
   });
 
   describe("SEO Robots & Bilingual Sitemap", () => {
-    it("disallows /admin and /api in robots.ts and lists both /ar and /en routes in sitemap.ts", () => {
+    it("disallows /admin and /api in robots.ts and lists both /ar and /en routes in sitemap.ts", async () => {
       const robotsConfig = robots();
       const rules = Array.isArray(robotsConfig.rules)
         ? robotsConfig.rules[0]
@@ -114,7 +114,7 @@ describe("M6 — QA, Admin-Only PWA, SEO & Launch Readiness", () => {
       expect(rules?.disallow).toContain("/admin");
       expect(rules?.disallow).toContain("/api/");
 
-      const entries = sitemap();
+      const entries = await sitemap();
       const urls = entries.map((e) => e.url);
       expect(urls.some((u) => u.endsWith("/ar"))).toBe(true);
       expect(urls.some((u) => u.endsWith("/en"))).toBe(true);

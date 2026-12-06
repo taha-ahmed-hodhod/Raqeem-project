@@ -23,6 +23,7 @@ import {
   type OrderPricingSnapshot,
 } from "@/features/pricing/pricing-engine";
 import { dispatchNotificationOutbox } from "@/features/notifications/dispatcher";
+import { sendMetaCapiLeadEvent } from "@/features/analytics/meta-capi";
 
 export type UploadPhotoActionResult =
   | {
@@ -263,6 +264,18 @@ export async function submitOrderRequestAction(
       deduplicated: boolean;
     };
 
+    // Persist non-PII marketing attribution (UTM first-touch/last-touch) if present
+    if (!result.deduplicated && input.attribution) {
+      try {
+        await supabase
+          .from("orders")
+          .update({ attribution: input.attribution })
+          .eq("id", result.order_id);
+      } catch {
+        // Attribution storage must never fail or delay an order
+      }
+    }
+
     // Best-effort server-side notification dispatch (Web Push + Resend Email).
     // Order & in-app admin notification are already durably committed in Postgres,
     // so external push/email failures never block the customer's request.
@@ -274,6 +287,21 @@ export async function submitOrderRequestAction(
         });
       } catch {
         // Outbox rows remain pending in DB for subsequent retry.
+      }
+
+      // Optional non-blocking Meta Conversions API Lead event (zero PII, deduplicated via eventId)
+      if (input.metaEventId) {
+        const totalBooks = input.items.reduce(
+          (sum, item) => sum + item.quantity,
+          0,
+        );
+        void sendMetaCapiLeadEvent({
+          eventId: input.metaEventId,
+          currency: "EGP",
+          valueEgp: snapshot.booksTotalPiastres / 100,
+          numItems: totalBooks,
+          locale: input.locale ?? "ar",
+        }).catch(() => {});
       }
     }
 

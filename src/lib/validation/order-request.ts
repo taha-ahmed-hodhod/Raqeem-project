@@ -78,6 +78,22 @@ export const orderBookItemInputSchema = z.object({
     ),
 });
 
+export const utmSnapshotSchema = z.object({
+  utm_source: z.string().trim().max(100).optional(),
+  utm_medium: z.string().trim().max(100).optional(),
+  utm_campaign: z.string().trim().max(100).optional(),
+  utm_content: z.string().trim().max(100).optional(),
+  utm_term: z.string().trim().max(100).optional(),
+  referrer_host: z.string().trim().max(100).optional(),
+  landing_path: z.string().trim().max(120).optional(),
+  captured_at: z.string().trim().max(40).optional(),
+});
+
+export const orderAttributionSchema = z.object({
+  firstTouch: utmSnapshotSchema.optional(),
+  lastTouch: utmSnapshotSchema.optional(),
+});
+
 export const orderRequestInputSchema = z.object({
   idempotencyKey: z.string().uuid(),
   items: z.array(orderBookItemInputSchema).min(1).max(20),
@@ -98,6 +114,9 @@ export const orderRequestInputSchema = z.object({
   consentAccepted: z.literal(true, {
     error: "guardian_consent_required",
   }),
+  attribution: orderAttributionSchema.optional(),
+  metaEventId: z.string().trim().max(80).optional(),
+  locale: z.enum(["ar", "en"]).optional(),
   honeypot: z
     .string()
     .optional()

@@ -1,9 +1,28 @@
+import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { CheckCircle2, MessageCircle, Palette, Truck } from "lucide-react";
 import { Link } from "@/lib/i18n/navigation";
 import type { Locale } from "@/lib/i18n/routing";
 import { RAQEEM_SLA_AR, RAQEEM_SLA_EN } from "@/lib/brand";
 import { CopyReferenceButton } from "@/components/shared/copy-reference-button";
+import { buildPublicPageMetadata } from "@/lib/seo";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  return buildPublicPageMetadata({
+    locale: locale as Locale,
+    path: "/order/success",
+    titleAr: "تم استلام طلبك بنجاح | رقيم",
+    titleEn: "Order Received | Raqeem",
+    descriptionAr: "تأكيد استلام طلب كتاب التلوين المخصص من رقيم.",
+    descriptionEn: "Confirmation of your personalized Raqeem coloring book request.",
+    indexable: false,
+  });
+}
 
 export default async function OrderSuccessPage({
   params,

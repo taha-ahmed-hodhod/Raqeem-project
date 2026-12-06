@@ -1,10 +1,30 @@
+import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Clock, MapPin, MessageCircle, Phone, Send } from "lucide-react";
 import { Link } from "@/lib/i18n/navigation";
 import type { Locale } from "@/lib/i18n/routing";
 import { getPublicCatalogAndCmsData } from "@/features/content/cms-data";
+import { buildPublicPageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  return buildPublicPageMetadata({
+    locale: locale as Locale,
+    path: "/contact",
+    titleAr: "تواصل معنا | رقيم",
+    titleEn: "Contact Us | Raqeem",
+    descriptionAr:
+      "تواصل مع فريق رقيم عبر واتساب أو الهاتف للاستفسار عن كتب التلوين المخصصة وطلبات المؤسسات.",
+    descriptionEn:
+      "Contact the Raqeem team via WhatsApp or phone for custom coloring book inquiries and corporate orders.",
+  });
+}
 
 export default async function ContactPage({
   params,

@@ -1,9 +1,29 @@
+import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { Locale } from "@/lib/i18n/routing";
 import { getPublicCatalogAndCmsData } from "@/features/content/cms-data";
 import { PackagesGrid } from "@/components/shared/packages-grid";
+import { buildPublicPageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  return buildPublicPageMetadata({
+    locale: locale as Locale,
+    path: "/pricing",
+    titleAr: "الباقات والأسعار | رقيم — كتب تلوين مطبوعة مخصصة",
+    titleEn: "Packages & Pricing | Raqeem — Personalized Coloring Books",
+    descriptionAr:
+      "تعرّف على أسعار باقات كتب التلوين المخصصة (12 و24 صفحة) وخصومات الكميات وباقة المؤسسات في مصر.",
+    descriptionEn:
+      "Explore Raqeem's personalized 12- and 24-page coloring book packages, multi-book discounts, and corporate bundles in Egypt.",
+  });
+}
 
 export default async function PricingPage({
   params,

@@ -19,6 +19,8 @@ import {
   computeVisibleSectionBackgrounds,
   getSectionSurfaceClass,
 } from "@/lib/section-alternation";
+import { buildBookProductsJsonLd } from "@/lib/seo";
+import { JsonLdScript } from "@/components/shared/json-ld";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -93,6 +95,9 @@ export default async function HomePage({
 
   return (
     <div className="flex w-full flex-col">
+      <JsonLdScript
+        data={buildBookProductsJsonLd(typedLocale, cmsData.bookVariants)}
+      />
       {/* Promotional Poster Popup (shown once per session when enabled in Admin) */}
       <PromotionalPosterPopup poster={cmsData.posterPopup} />
 

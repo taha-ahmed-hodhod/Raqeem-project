@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { buildPublicPageMetadata } from "@/lib/seo";
 import {
   Banknote,
   CloudUpload,
@@ -13,6 +15,24 @@ import type { Locale } from "@/lib/i18n/routing";
 import { getPublicCatalogAndCmsData } from "@/features/content/cms-data";
 import { OrderRequestForm } from "@/features/orders/order-request-form";
 import { ScrollReveal } from "@/components/shared/scroll-reveal";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  return buildPublicPageMetadata({
+    locale: locale as Locale,
+    path: "/order",
+    titleAr: "اطلب كتابك الآن | رقيم — كتاب تلوين مخصص لطفلك",
+    titleEn: "Order Your Book Now | Raqeem — Personalized Coloring Book",
+    descriptionAr:
+      "اطلب كتاب التلوين المخصص لطفلك في دقائق مع اختيار عدد الصفحات والتوصيل لجميع محافظات مصر.",
+    descriptionEn:
+      "Order your child's personalized printed coloring book in minutes with delivery across all Egyptian governorates.",
+  });
+}
 
 export default async function OrderPage({
   params,

@@ -1,6 +1,25 @@
+import type { Metadata } from "next";
 import { setRequestLocale } from "next-intl/server";
 import type { Locale } from "@/lib/i18n/routing";
 import { OrderTrackerClient } from "@/features/orders/order-tracker-client";
+import { buildPublicPageMetadata } from "@/lib/seo";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  return buildPublicPageMetadata({
+    locale: locale as Locale,
+    path: "/track",
+    titleAr: "تتبع حالة طلبك | رقيم",
+    titleEn: "Track Your Order | Raqeem",
+    descriptionAr: "تابع حالة تصميم وطباعة وتوصيل كتاب التلوين المخصص الخاص بك في رقيم.",
+    descriptionEn: "Track the design, printing, and delivery status of your personalized Raqeem coloring book.",
+    indexable: false,
+  });
+}
 
 export default async function TrackOrderPage({
   params,
